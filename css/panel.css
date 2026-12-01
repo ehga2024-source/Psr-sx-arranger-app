@@ -1,0 +1,156 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #060d18;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+.workstation-shell,
+.console-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* BARRA SUPERIOR */
+.top-transport-bar,
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(180deg, #132338 0%, #0b1523 100%);
+  border: 1px solid #26486e;
+  border-radius: 6px;
+  padding: 6px 8px;
+  position: relative;
+  z-index: 4;
+}
+
+.transport-group,
+.transport-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tempo-box,
+.transpose-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #08121f;
+  border: 1px solid #234368;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 0.72rem;
+}
+
+.tempo-box input {
+  width: 44px;
+  background: transparent;
+  border: none;
+  color: #38bdf8;
+  font-weight: 800;
+  text-align: center;
+  font-size: 0.76rem;
+}
+
+.beat-leds {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.beat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1e3552;
+}
+
+.beat-dot.on {
+  background: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+}
+
+.beat-dot.on-first {
+  background: #f97316;
+  box-shadow: 0 0 6px #f97316;
+}
+
+.lcd-mini-status {
+  flex: 1 1 220px;
+  background: #071322;
+  border: 1px solid #254b76;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 0.72rem;
+  min-width: 0;
+}
+
+.lcd-line-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #e2e8f0;
+}
+
+#chordDisplay {
+  color: #fbbf24;
+  font-size: 0.85rem;
+}
+
+#lcdStyleName {
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+#lcdSectionBadge {
+  color: #93c5fd;
+  font-size: 0.68rem;
+}
+
+.vol-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  color: #cbd5e1;
+}
+
+.vol-control input[type="range"] {
+  width: 72px;
+  accent-color: #38bdf8;
+}
+
+.midi-badge {
+  background: #0d223a;
+  border: 1px solid #2a5382;
+  color: #93c5fd;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+/* PANEL PRINCIPAL Y PANTALLA TFT */
+.panel-grid {
