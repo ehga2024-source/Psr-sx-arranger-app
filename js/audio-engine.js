@@ -3571,6 +3571,114 @@ async loadSf2File(file, targetChannel = null) {
       vibratoRate: 0
     };
   }
+  playSynthInstrument(
+    program,
+    midiNote,
+    durationSec = 0.25,
+    velocity = 95,
+    targetBusType = "accompaniment",
+    channel = 11,
+    voiceKey = null
+  ) {
+    const ch = Number(channel);
+    const p = this.getChannelProgram(ch, program);
+
+    if (this.channelSampleMap?.[ch]) {
+      const playedSample = this.playChannelSample(ch, midiNote, durationSec, velocity, p, targetBusType, voiceKey);
+      if (playedSample) return;
+    }
+
+    this.ensureContext();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    const extraOctSemis = this.getChannelOctaveSemitones(ch, p);
+    const resolvedNote = this.clamp(this.resolveMidiNote(ch, midiNote) + extraOctSemis, 0, 127, 60);
+    const freq = this.midiToFreq(resolvedNote);
+    const vel = this.clamp(velocity / 127, 0.05, 1.0, 0.75);
+    const sust = this.getChannelSustain(ch, p);
+    const baseDur = Math.max(0.18, Number(durationSec) || 0.25);
+    const bus = this.getChannelBus(ch, p, targetBusType);
+
+    if (p >= 120 && p <= 127) {
+      this.playSoundFx(p, freq, now, vel, baseDur, bus, voiceKey);
+      return;
+    }
+
+    const profile = this.getGmSynthProfile(p);
+    const holdTime = Math.max(0.12, baseDur * (0.65 + sust * 0.75));
+    const attack = Math.max(0.002, Number(profile.attack ?? 0.01));
+    const decay = Math.max(0.02, Number(profile.decay ?? 0.2));
+    const sustainLevel = this.clamp((profile.sustain ?? 0.5) * (0.65 + sust * 0.5), 0.02, 0.95, 0.5);
+    const release = Math.max(0.06, (Number(profile.release ?? 0.25)) * (0.7 + sust * 0.6));
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.setValueAtTime(this.clamp(profile.q ?? 1.4, 0.4, 14, 1.4), now);
+
+    const fStart = Math.max(80, Number(profile.filterStart ?? 2800));
+    const fEnd = Math.max(60, Number(profile.filterEnd ?? 900));
+    const isPlucked = [6, 7, 11, 24, 25, 28, 36, 37, 45, 46].includes(p);
+    const filterDecayTime = isPlucked ? Math.min(0.28, decay * 0.85) : Math.max(0.12, holdTime + release * 0.5);
+
+    filter.frequency.setValueAtTime(fStart, now);
+    filter.frequency.exponentialRampToValueAtTime(fEnd, now + filterDecayTime);
+
+    const osc1 = this.ctx.createOscillator();
+    osc1.type = profile.wave1 || "triangle";
+    osc1.frequency.setValueAtTime(freq, now);
+
+    const osc1Gain = this.ctx.createGain();
+    osc1Gain.gain.setValueAtTime(0.65, now);
+
+    const osc2 = this.ctx.createOscillator();
+    osc2.type = profile.wave2 || "sine";
+    const semi2 = Number(profile.semitone2 ?? 0);
+    const detune2 = Number(profile.detune2 ?? 0);
+    osc2.frequency.setValueAtTime(freq * Math.pow(2, semi2 / 12), now);
+    osc2.detune.setValueAtTime(detune2, now);
+
+    const osc2Gain = this.ctx.createGain();
+    osc2Gain.gain.setValueAtTime(this.clamp(profile.osc2Gain ?? 0.55, 0, 1.2, 0.55), now);
+
+    const envGain = this.ctx.createGain();
+    const peak = vel * 0.48;
+    envGain.gain.setValueAtTime(0.0001, now);
+    envGain.gain.linearRampToValueAtTime(peak, now + attack);
+    envGain.gain.setTargetAtTime(peak * sustainLevel, now + attack, decay * 0.45);
+    envGain.gain.setTargetAtTime(0.0002, now + holdTime, release * 0.4);
+
+    const sources = [osc1, osc2];
+
+    const vibRate = Number(profile.vibratoRate ?? 0);
+    if (vibRate > 0) {
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(vibRate, now);
+      lfoGain.gain.setValueAtTime(freq * 0.008, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc1.frequency);
+      lfoGain.connect(osc2.frequency);
+      lfo.start(now);
+      sources.push(lfo);
+    }
+
+    osc1.connect(osc1Gain);
+    osc2.connect(osc2Gain);
+    osc1Gain.connect(filter);
+    osc2Gain.connect(filter);
+    filter.connect(envGain);
+    envGain.connect(bus);
+
+    const stopAt = now + holdTime + release * 4.5 + 0.08;
+    for (const s of sources) {
+      s.start(now);
+      s.stop(stopAt);
+    }
+
+    this.registerVoice(voiceKey || `synth:${ch}:${resolvedNote}:${now}`, sources, envGain, release, stopAt);
+  }
 }
 
 window.AudioEngine = AudioEngine;
