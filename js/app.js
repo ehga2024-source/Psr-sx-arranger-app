@@ -4082,13 +4082,16 @@
   } catch (err) {
     console.error("Error inicializando workstation:", err);
   }
-
-    if (typeof audio.initPersistence === "function") {
+  
+  if (typeof audio.initPersistence === "function") {
     audio.initPersistence().then(() => {
-      restoreWorkDraft(); // asegura que channelSampleMap y asignaciones se re-apliquen tras cargar buffers
+      restoreWorkDraft();
       if (typeof sty.applySpd20ConfigToAudio === "function") {
         sty.applySpd20ConfigToAudio(audio);
       }
+      if (el.chordDisplay) el.chordDisplay.textContent = sty.currentChord || "C";
+      if (el.lcdStyleName) el.lcdStyleName.textContent = sty.styleName || "Nuevo Style";
+      if (el.inputTempo) el.inputTempo.value = sty.tempo || 100;
       syncActiveDrumKitFromEngine();
       syncOtsBankUi();
       buildFsb61Keyboard();
@@ -4097,3 +4100,4 @@
       console.warn("Error en initPersistence:", err);
     });
   }
+})();
