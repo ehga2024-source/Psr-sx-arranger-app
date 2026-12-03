@@ -3324,149 +3324,192 @@ async loadSf2File(file, targetChannel = null) {
 
     // 0..7: Piano
     if (p <= 7) {
-      const isElectric = p === 4 || p === 5;
-      const isHarpsiOrClav = p === 6 || p === 7;
-      return {
-        wave1: isElectric ? "sine" : isHarpsiOrClav ? "sawtooth" : "triangle",
-        wave2: isElectric ? "triangle" : isHarpsiOrClav ? "square" : "sine",
-        detune2: p === 3 ? 10 : p === 1 ? 6 : 3,
+      const base = {
+        wave1: "triangle",
+        wave2: "sine",
+        osc2Gain: 0.45,
+        detune2: 3,
         semitone2: 0,
-        attack: isHarpsiOrClav ? 0.003 : 0.007,
-        decay: isHarpsiOrClav ? 0.18 : 0.35,
-        sustain: isElectric ? 0.55 : isHarpsiOrClav ? 0.2 : 0.28,
-        release: isHarpsiOrClav ? 0.16 : 0.36,
-        filterStart: p === 7 ? 4500 : p === 1 ? 3900 : 3100,
-        filterEnd: isElectric ? 1300 : 850,
-        q: isHarpsiOrClav ? 2.4 : 1.1,
-        vibratoRate: isElectric ? 4.5 : 0
+        attack: 0.006,
+        decay: 0.35,
+        sustain: 0.25,
+        release: 0.35,
+        filterStart: 3100,
+        filterEnd: 820,
+        q: 1.1,
+        vibratoRate: 0
       };
+      if (p === 1) { base.filterStart = 4300; base.filterEnd = 1150; base.detune2 = 6; }
+      if (p === 2) { base.wave2 = "triangle"; base.sustain = 0.42; base.filterStart = 3500; }
+      if (p === 3) { base.detune2 = 14; base.q = 1.6; base.filterStart = 3600; }
+      if (p === 4) { base.wave1 = "sine"; base.wave2 = "triangle"; base.osc2Gain = 0.6; base.sustain = 0.58; base.vibratoRate = 4.2; }
+      if (p === 5) { base.wave1 = "triangle"; base.wave2 = "sine"; base.detune2 = 7; base.sustain = 0.52; base.filterStart = 3700; base.vibratoRate = 5.0; }
+      if (p === 6) { base.wave1 = "sawtooth"; base.wave2 = "triangle"; base.osc2Gain = 0.5; base.attack = 0.002; base.decay = 0.14; base.sustain = 0.12; base.release = 0.14; base.filterStart = 4600; base.filterEnd = 900; base.q = 2.2; }
+      if (p === 7) { base.wave1 = "sawtooth"; base.wave2 = "square"; base.osc2Gain = 0.55; base.detune2 = 5; base.attack = 0.003; base.decay = 0.16; base.sustain = 0.22; base.release = 0.15; base.filterStart = 4200; base.filterEnd = 700; base.q = 3.8; }
+      return base;
     }
 
     // 8..15: Chromatic Percussion
     if (p <= 15) {
-      const isBell = p === 8 || p === 9 || p === 10 || p === 14;
-      return {
-        wave1: isBell ? "sine" : "triangle",
-        wave2: isBell ? "triangle" : "sine",
-        detune2: isBell ? 9 : 5,
-        semitone2: isBell ? 24 : 12,
+      const base = {
+        wave1: "sine",
+        wave2: "triangle",
+        osc2Gain: 0.5,
+        detune2: 6,
+        semitone2: 12,
         attack: 0.003,
-        decay: 0.24,
-        sustain: isBell ? 0.12 : 0.2,
-        release: isBell ? 0.35 : 0.22,
-        filterStart: 4600,
-        filterEnd: 1100,
-        q: 1.5,
-        vibratoRate: p === 11 ? 5.6 : 0
+        decay: 0.22,
+        sustain: 0.16,
+        release: 0.24,
+        filterStart: 4400,
+        filterEnd: 1050,
+        q: 1.4,
+        vibratoRate: 0
       };
+      if (p === 8 || p === 9 || p === 10) { base.semitone2 = 24; base.osc2Gain = 0.35; base.release = 0.36; }
+      if (p === 11) { base.vibratoRate = 5.6; base.sustain = 0.28; base.release = 0.34; }
+      if (p === 12 || p === 13) { base.wave1 = "triangle"; base.wave2 = "sine"; base.semitone2 = 12; base.decay = 0.14; base.sustain = 0.08; base.release = 0.14; }
+      if (p === 14) { base.semitone2 = 19; base.osc2Gain = 0.45; base.release = 0.45; }
+      return base;
     }
 
     // 16..23: Organ & Accordion
     if (p <= 23) {
-      const isAccordion = p >= 21 && p <= 23;
-      return {
-        wave1: isAccordion ? "sawtooth" : "sine",
-        wave2: isAccordion ? "triangle" : "sine",
-        detune2: isAccordion ? 8 : 2,
-        semitone2: isAccordion ? 0 : 12,
-        attack: isAccordion ? 0.025 : 0.01,
+      const isAcc = p >= 21;
+      const base = {
+        wave1: isAcc ? "sawtooth" : "sine",
+        wave2: isAcc ? "triangle" : "sine",
+        osc2Gain: isAcc ? 0.55 : 0.65,
+        detune2: isAcc ? 8 : 2,
+        semitone2: isAcc ? 0 : 12,
+        attack: isAcc ? 0.025 : 0.01,
         decay: 0.06,
         sustain: 0.85,
-        release: isAccordion ? 0.16 : 0.1,
-        filterStart: isAccordion ? 2700 : 3200,
-        filterEnd: isAccordion ? 1500 : 2500,
-        q: isAccordion ? 1.8 : 1.0,
-        vibratoRate: p === 18 || isAccordion ? 5.2 : 0
+        release: isAcc ? 0.16 : 0.1,
+        filterStart: isAcc ? 2700 : 3200,
+        filterEnd: isAcc ? 1400 : 2500,
+        q: isAcc ? 1.8 : 1.0,
+        vibratoRate: isAcc ? 5.2 : 0
       };
+      if (p === 17) { base.semitone2 = 19; base.attack = 0.004; }
+      if (p === 18) { base.wave1 = "sawtooth"; base.wave2 = "square"; base.q = 2.2; base.vibratoRate = 5.0; }
+      if (p === 19) { base.semitone2 = 12; base.osc2Gain = 0.75; base.attack = 0.04; base.release = 0.35; }
+      if (p === 22) { base.wave1 = "square"; base.wave2 = "triangle"; base.q = 2.6; base.vibratoRate = 5.8; }
+      return base;
     }
 
     // 24..31: Guitar
     if (p <= 31) {
-      const isAcoustic = p === 24 || p === 25;
       const isDist = p >= 29 && p <= 31;
-      const isMuted = p === 28;
-      return {
-        wave1: isAcoustic ? "triangle" : "sawtooth",
-        wave2: isAcoustic ? "sine" : isDist ? "square" : "triangle",
-        detune2: isDist ? 12 : isAcoustic ? 4 : 6,
+      const base = {
+        wave1: p === 24 || p === 25 ? "triangle" : "sawtooth",
+        wave2: p === 24 || p === 25 ? "sine" : isDist ? "square" : "triangle",
+        osc2Gain: 0.5,
+        detune2: isDist ? 12 : 5,
         semitone2: p === 31 ? 12 : 0,
         attack: 0.006,
-        decay: isMuted ? 0.08 : 0.24,
-        sustain: isMuted ? 0.12 : isDist ? 0.68 : 0.32,
-        release: isMuted ? 0.09 : 0.26,
-        filterStart: isMuted ? 1200 : isDist ? 3900 : 2800,
-        filterEnd: isMuted ? 450 : isDist ? 1750 : 880,
+        decay: 0.24,
+        sustain: isDist ? 0.68 : 0.3,
+        release: 0.25,
+        filterStart: isDist ? 3900 : 2800,
+        filterEnd: isDist ? 1750 : 880,
         q: isDist ? 3.0 : 1.3,
         vibratoRate: p === 26 ? 4.2 : 0
       };
+      if (p === 25) { base.filterStart = 3500; base.detune2 = 7; }
+      if (p === 27) { base.osc2Gain = 0.38; base.sustain = 0.45; }
+      if (p === 28) { base.decay = 0.07; base.sustain = 0.1; base.release = 0.08; base.filterStart = 1200; base.filterEnd = 420; }
+      if (p === 30) { base.osc2Gain = 0.72; base.q = 3.8; base.filterEnd = 2100; }
+      return base;
     }
 
     // 32..39: Bass
     if (p <= 39) {
       const isSynth = p === 38 || p === 39;
-      const isSlap = p === 36 || p === 37;
-      return {
+      const base = {
         wave1: isSynth ? "sawtooth" : "triangle",
         wave2: isSynth ? "square" : "sine",
-        detune2: isSlap ? 9 : -4,
+        osc2Gain: isSynth ? 0.6 : 0.45,
+        detune2: -4,
         semitone2: 0,
         attack: 0.006,
         decay: 0.18,
         sustain: isSynth ? 0.72 : 0.55,
         release: 0.18,
-        filterStart: isSlap ? 2400 : isSynth ? 1700 : 1150,
+        filterStart: isSynth ? 1750 : 1150,
         filterEnd: isSynth ? 620 : 420,
-        q: isSlap ? 3.0 : 1.8,
+        q: 1.8,
         vibratoRate: 0
       };
+      if (p === 32) { base.wave1 = "sine"; base.wave2 = "triangle"; base.filterStart = 950; base.filterEnd = 360; }
+      if (p === 34) { base.wave2 = "sawtooth"; base.osc2Gain = 0.55; base.filterStart = 1650; base.q = 2.2; }
+      if (p === 35) { base.filterStart = 1300; base.filterEnd = 520; base.q = 2.5; }
+      if (p === 36 || p === 37) { base.wave1 = "triangle"; base.wave2 = "sawtooth"; base.osc2Gain = 0.75; base.detune2 = 10; base.decay = 0.12; base.sustain = 0.35; base.filterStart = 2600; base.filterEnd = 480; base.q = 3.4; }
+      if (p === 39) { base.osc2Gain = 0.75; base.detune2 = -10; base.filterStart = 2100; }
+      return base;
     }
 
     // 40..55: Strings & Ensemble / Voice
     if (p <= 55) {
       const isPizzOrHarp = p === 45 || p === 46;
-      const isChoirOrPad = p >= 50 && p <= 54;
-      return {
-        wave1: isPizzOrHarp ? "triangle" : isChoirOrPad ? "sawtooth" : "sawtooth",
+      const isPadOrChoir = p >= 50 && p <= 54;
+      const base = {
+        wave1: isPizzOrHarp ? "triangle" : "sawtooth",
         wave2: isPizzOrHarp ? "sine" : "triangle",
+        osc2Gain: isPizzOrHarp ? 0.45 : 0.6,
         detune2: isPizzOrHarp ? 2 : 11,
         semitone2: 0,
-        attack: isPizzOrHarp ? 0.004 : isChoirOrPad ? 0.18 : 0.09,
+        attack: isPizzOrHarp ? 0.004 : isPadOrChoir ? 0.18 : 0.09,
         decay: isPizzOrHarp ? 0.15 : 0.25,
         sustain: isPizzOrHarp ? 0.1 : 0.72,
         release: isPizzOrHarp ? 0.14 : 0.42,
         filterStart: isPizzOrHarp ? 2500 : 2300,
-        filterEnd: isPizzOrHarp ? 750 : 1350,
+        filterEnd: isPizzOrHarp ? 720 : 1350,
         q: 1.4,
         vibratoRate: isPizzOrHarp ? 0 : 4.8
       };
+      if (p === 40 || p === 41) { base.detune2 = 5; base.osc2Gain = 0.4; base.attack = 0.07; }
+      if (p === 42 || p === 43) { base.detune2 = 6; base.osc2Gain = 0.55; base.filterStart = 1800; base.filterEnd = 900; }
+      if (p === 44) { base.vibratoRate = 8.5; base.detune2 = 14; }
+      if (p === 47) { base.wave1 = "sine"; base.wave2 = "triangle"; base.attack = 0.01; base.decay = 0.3; base.sustain = 0.2; base.filterStart = 1200; base.filterEnd = 350; }
+      if (p === 52 || p === 53 || p === 54) { base.wave1 = "sawtooth"; base.wave2 = "sine"; base.filterStart = 2100; base.filterEnd = 1200; base.q = 2.0; }
+      if (p === 55) { base.attack = 0.004; base.decay = 0.22; base.sustain = 0.3; base.filterStart = 4200; base.filterEnd = 1400; }
+      return base;
     }
 
     // 56..63: Brass
     if (p <= 63) {
       const isSynthBrass = p === 62 || p === 63;
-      const isMuted = p === 59;
-      return {
+      const base = {
         wave1: "sawtooth",
         wave2: isSynthBrass ? "square" : "sawtooth",
-        detune2: isSynthBrass ? 11 : 7,
+        osc2Gain: isSynthBrass ? 0.65 : 0.55,
+        detune2: isSynthBrass ? 12 : 7,
         semitone2: 0,
         attack: isSynthBrass ? 0.05 : 0.035,
         decay: 0.16,
         sustain: 0.74,
         release: 0.2,
-        filterStart: isMuted ? 1800 : 3600,
-        filterEnd: isMuted ? 850 : 1550,
-        q: isMuted ? 2.8 : 2.2,
+        filterStart: 3600,
+        filterEnd: 1550,
+        q: 2.2,
         vibratoRate: 4.6
       };
+      if (p === 57) { base.filterStart = 2900; base.filterEnd = 1150; base.detune2 = 5; }
+      if (p === 58) { base.filterStart = 1600; base.filterEnd = 620; base.osc2Gain = 0.4; }
+      if (p === 59) { base.filterStart = 1750; base.filterEnd = 780; base.q = 3.2; }
+      if (p === 60) { base.attack = 0.065; base.filterStart = 2500; base.filterEnd = 1100; base.q = 1.6; }
+      if (p === 61) { base.detune2 = 13; base.osc2Gain = 0.7; }
+      return base;
     }
 
     // 64..79: Reed & Pipe
     if (p <= 79) {
-      const isPipe = p >= 72 && p <= 79;
-      return {
+      const isPipe = p >= 72;
+      const base = {
         wave1: isPipe ? "sine" : "square",
         wave2: isPipe ? "triangle" : "sawtooth",
+        osc2Gain: isPipe ? 0.45 : 0.55,
         detune2: isPipe ? 3 : 6,
         semitone2: 0,
         attack: isPipe ? 0.03 : 0.04,
@@ -3478,14 +3521,21 @@ async loadSf2File(file, targetChannel = null) {
         q: isPipe ? 1.3 : 2.0,
         vibratoRate: 5.2
       };
+      if (p === 65 || p === 66) { base.wave1 = "sawtooth"; base.wave2 = "square"; base.filterStart = 3400; base.q = 2.4; }
+      if (p === 67 || p === 70) { base.filterStart = 2100; base.filterEnd = 850; }
+      if (p === 71) { base.wave1 = "square"; base.wave2 = "sine"; base.q = 2.5; }
+      if (p === 72) { base.filterStart = 3600; base.filterEnd = 1800; }
+      if (p === 75) { base.vibratoRate = 6.2; base.osc2Gain = 0.6; }
+      return base;
     }
 
     // 80..95: Synth Lead & Synth Pad
     if (p <= 95) {
       const isPad = p >= 88;
-      return {
+      const base = {
         wave1: isPad ? "sawtooth" : p % 2 === 0 ? "square" : "sawtooth",
         wave2: "sawtooth",
+        osc2Gain: isPad ? 0.65 : 0.55,
         detune2: isPad ? 14 : 8,
         semitone2: isPad ? 12 : p === 86 ? 7 : 0,
         attack: isPad ? 0.24 : 0.012,
@@ -3497,6 +3547,10 @@ async loadSf2File(file, targetChannel = null) {
         q: isPad ? 1.5 : 3.4,
         vibratoRate: 5.4
       };
+      if (p === 87) { base.semitone2 = -12; base.osc2Gain = 0.7; }
+      if (p === 93) { base.wave2 = "square"; base.q = 3.2; }
+      if (p === 95) { base.attack = 0.35; base.filterStart = 900; base.filterEnd = 3400; }
+      return base;
     }
 
     // 96..119: Ethnic & Percussive
@@ -3504,6 +3558,7 @@ async loadSf2File(file, targetChannel = null) {
     return {
       wave1: isPerc ? "triangle" : "sawtooth",
       wave2: isPerc ? "square" : "triangle",
+      osc2Gain: 0.5,
       detune2: 9,
       semitone2: p === 104 || p === 107 ? 7 : 0,
       attack: 0.006,
@@ -3515,113 +3570,6 @@ async loadSf2File(file, targetChannel = null) {
       q: 2.0,
       vibratoRate: 0
     };
-  }
-
-  playSynthInstrument(
-    program,
-    midiNote,
-    durationSec = 0.25,
-    velocity = 95,
-    targetBusType = "accompaniment",
-    channel = 11,
-    voiceKey = null
-  ) {
-    const ch = Number(channel);
-    const p = this.getChannelProgram(ch, program);
-
-    if (this.channelSampleMap?.[ch]) {
-      const playedSample = this.playChannelSample(ch, midiNote, durationSec, velocity, p, targetBusType, voiceKey);
-      if (playedSample) return;
-    }
-
-    this.ensureContext();
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-
-    const extraOctSemis = this.getChannelOctaveSemitones(ch, p);
-    const resolvedNote = this.clamp(this.resolveMidiNote(ch, midiNote) + extraOctSemis, 0, 127, 60);
-    const freq = this.midiToFreq(resolvedNote);
-    const vel = this.clamp(velocity / 120, 0.06, 1, 0.8);
-    const baseDur = Math.max(0.22, Number(durationSec) || 0.25);
-    const bus = this.getChannelBus(ch, p, targetBusType);
-
-    if (p >= 120 && p <= 127) {
-      this.playSoundFx(p, freq, now, vel, baseDur, bus, voiceKey);
-      return;
-    }
-
-    const profile = this.getGmSynthProfile(p);
-    let attack = profile.attack;
-    let release = Math.max(profile.release, baseDur * 0.9);
-
-    if (ch >= 13 && ch <= 16) {
-      const chCfg = this.getChannelEditConfig(ch);
-      if (chCfg.attack !== undefined) attack = chCfg.attack;
-      if (chCfg.release !== undefined) release = chCfg.release;
-    }
-
-    const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    const osc2Gain = this.ctx.createGain();
-    const filter = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
-
-    const freq2 = freq * Math.pow(2, (profile.semitone2 || 0) / 12);
-
-    osc1.type = profile.wave1;
-    osc2.type = profile.wave2;
-    osc1.frequency.setValueAtTime(freq, now);
-    osc2.frequency.setValueAtTime(freq2, now);
-    osc2.detune.setValueAtTime(profile.detune2 || 0, now);
-    osc2Gain.gain.setValueAtTime(0.55, now);
-
-    let lfo = null;
-    let lfoGain = null;
-    if (profile.vibratoRate > 0) {
-      lfo = this.ctx.createOscillator();
-      lfoGain = this.ctx.createGain();
-      lfo.type = "sine";
-      lfo.frequency.setValueAtTime(profile.vibratoRate, now);
-      lfoGain.gain.setValueAtTime(freq * 0.008, now);
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc1.frequency);
-      lfoGain.connect(osc2.frequency);
-    }
-
-    filter.type = "lowpass";
-    filter.Q.setValueAtTime(profile.q || 1.2, now);
-    filter.frequency.setValueAtTime(profile.filterStart, now);
-    filter.frequency.setTargetAtTime(profile.filterEnd, now + attack + 0.02, Math.max(0.08, profile.decay));
-
-    const peak = vel * 0.36;
-    const sustainLevel = Math.max(0.001, peak * (profile.sustain ?? 0.5));
-    const holdEnd = now + attack + Math.max(0.08, baseDur * 0.8);
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + attack);
-    gain.gain.setTargetAtTime(sustainLevel, now + attack + 0.005, Math.max(0.06, profile.decay));
-    gain.gain.setTargetAtTime(0.0004, holdEnd, Math.max(0.1, release * 0.45));
-
-    osc1.connect(filter);
-    osc2.connect(osc2Gain);
-    osc2Gain.connect(filter);
-    filter.connect(gain);
-    gain.connect(bus);
-
-    const stopAt = holdEnd + release * 4.5 + 0.15;
-    const sources = [osc1, osc2];
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(stopAt);
-    osc2.stop(stopAt);
-
-    if (lfo) {
-      lfo.start(now + Math.min(0.12, attack + 0.04));
-      lfo.stop(stopAt);
-      sources.push(lfo);
-    }
-
-    this.registerVoice(voiceKey || `syn:${ch}:${resolvedNote}:${now}`, sources, gain, release, stopAt);
   }
 }
 
