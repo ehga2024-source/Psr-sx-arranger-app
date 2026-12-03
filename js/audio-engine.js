@@ -215,7 +215,7 @@ class AudioEngine {
     };
   }
 
-  getChannelProgram(channel, fallbackProgram = null) {
+    getChannelProgram(channel, fallbackProgram = null) {
     const ch = Math.round(this.clamp(channel, 1, 16, 1));
     if (fallbackProgram !== null && fallbackProgram !== undefined) {
       return Math.round(this.clamp(fallbackProgram, 0, 127, 0));
@@ -232,6 +232,25 @@ class AudioEngine {
     if (ch === 15) return 25;
     if (ch === 16) return 80;
     return 0;
+  }
+
+  selectGmXgProgram(program, part = "r1", options = {}) {
+    const p = Math.round(this.clamp(program, 0, 127, 0));
+    this.selectedPrograms[part] = p;
+    if (this.sf2Assignments && part in this.sf2Assignments) {
+      this.sf2Assignments[part] = -1;
+    }
+    const chMap = { r1: 1, r2: 2, left: 3 };
+    if (typeof part === "number" || /^\d+$/.test(String(part))) {
+      const chNum = Number(part);
+      this.channelPrograms[chNum] = p;
+      this.setChannelGmXgProgram(chNum, p, { ...options, persist: false });
+    } else if (part in chMap) {
+      const chNum = chMap[part];
+      this.channelPrograms[chNum] = p;
+      this.setChannelGmXgProgram(chNum, p, { ...options, persist: false });
+    }
+    this.persistEngineState();
   }
 
   // =========================================================================
