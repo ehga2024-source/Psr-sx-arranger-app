@@ -215,23 +215,24 @@ class AudioEngine {
     };
   }
 
-    getChannelProgram(channel, fallbackProgram = null) {
-    const ch = Math.round(this.clamp(channel, 1, 16, 1));
-    if (fallbackProgram !== null && fallbackProgram !== undefined) {
-      return Math.round(this.clamp(fallbackProgram, 0, 127, 0));
-    }
-    if (typeof this.channelPrograms?.[ch] === "number") {
-      return this.channelPrograms[ch];
-    }
-    if (ch === 1) return this.selectedPrograms?.r1 ?? 0;
-    if (ch === 2) return this.selectedPrograms?.r2 ?? 61;
-    if (ch === 3 || ch === 11) return this.selectedPrograms?.left ?? 33;
-    if (ch === 12) return 25;
-    if (ch === 13) return 0;
-    if (ch === 14) return 48;
-    if (ch === 15) return 25;
-    if (ch === 16) return 80;
-    return 0;
+  getChannelProgram(channel, fallbackProgram = null) {
+  const ch = Math.round(this.clamp(channel, 1, 16, 1));
+  if (fallbackProgram !== null && fallbackProgram !== undefined && Number.isFinite(Number(fallbackProgram))) {
+    return Math.round(this.clamp(fallbackProgram, 0, 127, 0));
+  }
+  if (typeof this.channelPrograms?.[ch] === "number") {
+    return this.channelPrograms[ch];
+  }
+  if (ch === 1) return this.selectedPrograms?.r1 ?? 0;
+  if (ch === 2) return this.selectedPrograms?.r2 ?? 61;
+  if (ch === 3 || ch === 11) return this.selectedPrograms?.left ?? 33;
+  if (ch === 12) return 25;
+  if (ch === 13) return 0;
+  if (ch === 14) return 48;
+  if (ch === 15) return 25;
+  if (ch === 16) return 80;
+  return 0;
+
   }
 
   selectGmXgProgram(program, part = "r1", options = {}) {
