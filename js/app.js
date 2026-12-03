@@ -4083,8 +4083,9 @@
     console.error("Error inicializando workstation:", err);
   }
 
-  if (typeof audio.initPersistence === "function") {
+    if (typeof audio.initPersistence === "function") {
     audio.initPersistence().then(() => {
+      restoreWorkDraft(); // asegura que channelSampleMap y asignaciones se re-apliquen tras cargar buffers
       if (typeof sty.applySpd20ConfigToAudio === "function") {
         sty.applySpd20ConfigToAudio(audio);
       }
@@ -4092,6 +4093,7 @@
       syncOtsBankUi();
       buildFsb61Keyboard();
       renderTab();
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn("Error en initPersistence:", err);
+    });
   }
-})();
