@@ -4085,19 +4085,24 @@
   
   if (typeof audio.initPersistence === "function") {
     audio.initPersistence().then(() => {
-      restoreWorkDraft();
-      if (typeof sty.applySpd20ConfigToAudio === "function") {
-        sty.applySpd20ConfigToAudio(audio);
+      try {
+        restoreWorkDraft();
+        if (typeof sty.applySpd20ConfigToAudio === "function") {
+          sty.applySpd20ConfigToAudio(audio);
+        }
+        if (el.chordDisplay) el.chordDisplay.textContent = sty.currentChord || "C";
+        if (el.lcdStyleName) el.lcdStyleName.textContent = sty.styleName || "Nuevo Style";
+        if (el.inputTempo) el.inputTempo.value = sty.tempo || 100;
+        syncActiveDrumKitFromEngine();
+        syncOtsBankUi();
+        buildFsb61Keyboard();
+      } catch (e) {
+        console.warn("Error restaurando estado tras initPersistence:", e);
       }
-      if (el.chordDisplay) el.chordDisplay.textContent = sty.currentChord || "C";
-      if (el.lcdStyleName) el.lcdStyleName.textContent = sty.styleName || "Nuevo Style";
-      if (el.inputTempo) el.inputTempo.value = sty.tempo || 100;
-      syncActiveDrumKitFromEngine();
-      syncOtsBankUi();
-      buildFsb61Keyboard();
       renderTab();
     }).catch((err) => {
       console.warn("Error en initPersistence:", err);
+      renderTab();
     });
   }
 })();
