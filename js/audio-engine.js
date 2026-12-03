@@ -472,37 +472,89 @@ class AudioEngine {
     }
   }
 
-  async restoreSavedSf2Banks() {
-    const records = await this.getAllStoreRecords("sf2_files");
-    records.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+getSf2BankId(name) {
+  return `sf2_${String(name || "soundfont")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gi, "_")
+    .replace(/^_|_$/g, "")}`;
+}
 
-    for (const rec of records) {
-      if (!rec?.buffer) continue;
-      try {
-        const presets = this.parseSf2ArrayBuffer(rec.buffer.slice(0));
-        const bankId = `sf2_${String(rec.name).toLowerCase().replace(/[^a-z0-9]+/gi, "_")}`;
-        const sizeMB = (rec.buffer.byteLength / (1024 * 1024)).toFixed(2);
-        const bankObj = { id: bankId, name: rec.name, sizeMB, presets };
-        this.sf2Banks = [bankObj, ...this.sf2Banks.filter((b) => b.name !== rec.name)];
-      } catch (_) {}
-    }
+async restoreSavedSf2Banks() {
+  const records = await this.getAllStoreRecords("sf2_files");
+  records.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-    if (this.activeSf2BankId) {
-      const target = this.sf2Banks.find((b) => b.id === this.activeSf2BankId);
-      if (target) {
-        this.sf2Presets = target.presets || [];
-        this.sf2Enabled = this.sf2Presets.length > 0;
-      }
+  for (const rec of records) {
+    if (!rec?.buffer) continue;
+    try {
+      const presets = this.parseSf2ArrayBuffer(rec.buffer.slice(0));
+      const bankId = this.getSf2BankId(rec.name);
+      const sizeMB = (rec.buffer.byteLength / (1024 * 1024)).toFixed(2);
+      const bankObj = { id: bankId, name: rec.name, sizeMB, presets };
+      this.sf2Banks = [bankObj, ...this.sf2Banks.filter((b) => b.id !== bankId && b.name !== rec.name)];
+    } catch (err) {
+      console.warn("No se pudo restaurar SF2:", rec.name, err);
     }
-    if (!this.activeSf2BankId && this.sf2Banks.length > 0 && this.sf2Banks[0].presets?.length > 0) {
-      this.activeSf2BankId = this.sf2Banks[0].id;
-      this.sf2Presets = this.sf2Banks[0].presets;
+  }
+
+  if (this.activeSf2BankId) {
+    const target =
+      this.sf2Banks.find((b) => b.id === this.activeSf2BankId) ||
+      this.sf2Banks.find((b) => this.getSf2BankId(b.name) === this.activeSf2BankId);
+    if (target) {
+      this.activeSf2BankId = target.id;
+      this.sf2Presets = target.presets || [];
+      this.sf2Enabled = this.sf2Presets.length > 0;
+    }
+  }
+
+  if ((!this.sf2Presets || this.sf2Presets.length === 0) && this.sf2Banks.length > 0) {
+    const first = this.sf2Banks[0];
+    if (first?.presets?.length > 0) {
+      this.activeSf2BankId = first.id;
+      this.sf2Presets = first.presets;
       this.sf2Enabled = true;
       if (this.sf2Assignments.r1 < 0) this.sf2Assignments.r1 = 0;
     }
+  }
 
-    this.rebuildSampleLibrary();
-    return this.sf2Banks || [];
+  this.rebuildSampleLibrary();
+  return this.sf2Banks || [];
+}
+
+async loadSf2File(file, targetChannel = null) {
+  this.ensureContext();
+  const arrayBuffer = await file.arrayBuffer();
+  const cleanName = file.name.replace(/\.sf2$/i, "") || "SoundFont";
+  const bankId = this.getSf2BankId(cleanName);
+
+  const presets = this.parseSf2ArrayBuffer(arrayBuffer);
+  const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+  const newBank = { id: bankId, name: cleanName, sizeMB, presets };
+
+  await this.persistSf2ArrayBuffer(cleanName, arrayBuffer.slice(0));
+  await this.persistMediaFile(file, "sf2");
+
+  this.sf2Banks = [newBank, ...this.sf2Banks.filter((b) => b.id !== bankId && b.name !== cleanName)];
+  this.activeSf2BankId = bankId;
+  this.sf2Presets = presets;
+  this.sf2Enabled = true;
+  this.sf2Assignments.r1 = 0;
+
+  if (targetChannel !== null && targetChannel !== undefined) {
+    const firstPreset = presets[0];
+    this.assignChannelSample(targetChannel, {
+      type: "sf2",
+      bankId,
+      presetIndex: 0,
+      label: `[SF2] ${cleanName} - ${firstPreset?.name || "Preset 1"}`
+    });
+  }
+
+  this.rebuildSampleLibrary();
+  await this.persistEngineState();
+  return newBank;
+}
+
   }
 
   async restoreSavedDrumWavs() {
