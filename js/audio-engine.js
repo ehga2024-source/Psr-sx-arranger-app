@@ -470,7 +470,7 @@ class AudioEngine {
     } catch (_) {
       return null;
     }
-  
+  }
 
 getSf2BankId(name) {
   return `sf2_${String(name || "soundfont")
