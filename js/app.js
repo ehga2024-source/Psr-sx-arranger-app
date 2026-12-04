@@ -1459,7 +1459,442 @@
       .join("");
     return base + list;
   }
+  // =========================================================================
+  // EXTENSIONES UI: QUANTIZE (OFF/1/4/1/8/1/12/1/16), KORG SAMPLE EDIT + SPLIT Y PADS (3 CAPAS)
+  // =========================================================================
+  function getQuantizeStateSafe() {
+    if (typeof audio.getQuantizeConfig === "function") {
+      return audio.getQuantizeConfig();
+    }
+    return { enabled: false, resolution: "1/8", strength: 1.0, quantizeLiveInput: true };
+  }
 
+  function getQuantizeButtonText() {
+    const q = getQuantizeStateSafe();
+    if (!q.enabled || q.resolution === "off") return "Q OFF";
+    return `Q ${q.resolution}`;
+  }
+
+  function cycleQuantizeMode() {
+    if (typeof audio.setQuantizeConfig !== "function") return;
+    const q = getQuantizeStateSafe();
+    const order = ["off", "1/4", "1/8", "1/12", "1/16"];
+    const currentMode = !q.enabled ? "off" : q.resolution || "1/8";
+    const nextMode = order[(order.indexOf(currentMode) + 1) % order.length];
+
+    if (nextMode === "off") {
+      audio.setQuantizeConfig({ enabled: false, resolution: "1/8" });
+      notifyUser("Quantize: OFF");
+    } else {
+      audio.setQuantizeConfig({ enabled: true, resolution: nextMode });
+      notifyUser(`Quantize: ${nextMode}${nextMode === "1/12" ? " (Tresillo)" : ""}`);
+    }
+    saveWorkDraft();
+  }
+
+  function getQuantizedLiveStep(rawStep, secName = sty.currentSection) {
+    const totalSteps = typeof sty.getSectionLength === "function" ? sty.getSectionLength(secName) : 32;
+    const q = getQuantizeStateSafe();
+    if (!q.enabled || !q.quantizeLiveInput || typeof audio.quantizeStepIndex !== "function") {
+      return rawStep;
+    }
+    return audio.quantizeStepIndex(rawStep, totalSteps, q);
+  }
+
+  function playPadWithMultiLayers(padIdx, midiNote = 60, velocity = 105) {
+    if (typeof audio.getPadLayers !== "function" || typeof audio.triggerMultiSamplePad !== "function") {
+      return false;
+    }
+    const layers = audio.getPadLayers(padIdx);
+    if (!Array.isArray(layers) || layers.length === 0) return false;
+    return audio.triggerMultiSamplePad(padIdx, midiNote, velocity);
+  }
+
+  function getActiveCreatorEditKey() {
+    const activeChSample = typeof audio.getChannelSample === "function" ? audio.getChannelSample(creatorChannel) : null;
+    if (activeChSample?.type === "wav" && activeChSample.wavId) {
+      return `wav:${activeChSample.wavId}`;
+    }
+    if (activeChSample?.type === "sf2" && activeChSample.bankId !== undefined) {
+      return `sf2:${activeChSample.bankId}:${activeChSample.presetIndex ?? 0}`;
+    }
+    return `ch:${creatorChannel}`;
+  }
+
+  function buildKorgAndPadControlsHTML(padIdx = targetPadForAssign) {
+    if (typeof audio.getSampleEditConfig !== "function") return "";
+
+    const editKey = getActiveCreatorEditKey();
+    const editCfg = audio.getSampleEditConfig(editKey);
+    const qCfg = getQuantizeStateSafe();
+    const pIdx = Math.max(0, Math.min(3, Number(padIdx) || 0));
+    const padLayers = typeof audio.getPadLayers === "function" ? audio.getPadLayers(pIdx) : [];
+    const wavList = Array.isArray(audio.channelWavSamples) ? audio.channelWavSamples : [];
+    const sampleLib = Array.isArray(audio.sampleLibrary) ? audio.sampleLibrary : [];
+
+    const wavOptions = [
+      `<option value="">-- WAV actual --</option>`,
+      ...wavList.map(
+        (w) => `<option value="${w.id}" ${editCfg.zoneA?.wavId === w.id ? "selected" : ""}>${w.name || w.id}</option>`
+      )
+    ].join("");
+
+    const wavOptionsB = [
+      `<option value="">-- WAV actual --</option>`,
+      ...wavList.map(
+        (w) => `<option value="${w.id}" ${editCfg.zoneB?.wavId === w.id ? "selected" : ""}>${w.name || w.id}</option>`
+      )
+    ].join("");
+
+    const addableChoices = [
+      ...wavList.map((w) => `<option value="wav:${w.id}">[WAV] ${w.name || w.id}</option>`),
+      ...sampleLib
+        .filter((s) => s.kind === "sf2_preset" || s.uid?.startsWith("sf2:"))
+        .map((s) => `<option value="sf2:${s.uid}">[SF2] ${s.name}</option>`),
+      `<option value="gm:0">[GM] 001: Acoustic Grand Piano</option>`,
+      `<option value="gm:21">[GM] 022: Accordion</option>`,
+      `<option value="gm:33">[GM] 034: Electric Bass</option>`
+    ].join("");
+
+    const layerSlotsHtml = [0, 1, 2]
+      .map((slot) => {
+        const l = padLayers[slot];
+        if (!l) {
+          return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border:1px dashed #3b4f70;border-radius:6px;background:#0d1422;font-size:11px;color:#9fb4d4;">
+              <span>Capa ${slot + 1}: Libre</span>
+              <button type="button" class="hw-btn small led-blue active" data-korg-add-layer="${pIdx}">+ Capa</button>
+            </div>
+          `;
+        }
+        return `
+          <div style="display:grid;grid-template-columns:1.3fr 1fr auto auto;gap:5px;align-items:center;padding:5px 7px;border:1px solid #2b3c58;border-radius:6px;background:#111a2b;font-size:11px;color:#e8f0ff;">
+            <span class="tft-ellipsis" title="${l.name}"><strong>L${slot + 1}:</strong> ${l.name}</span>
+            <label style="display:flex;align-items:center;gap:4px;">
+              <span>Vol</span>
+              <input type="range" min="0" max="1.5" step="0.02" value="${l.volume ?? 0.85}" data-korg-layer-vol="${l.id}" data-pad-idx="${pIdx}" style="width:100%;" />
+            </label>
+            <button type="button" class="hw-btn small ${l.mute ? "led-red active" : ""}" data-korg-layer-mute="${l.id}" data-pad-idx="${pIdx}">${l.mute ? "MUTE" : "ON"}</button>
+            <button type="button" class="hw-btn small led-red" data-korg-layer-del="${l.id}" data-pad-idx="${pIdx}">✕</button>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div id="korgPadExtensionBox" class="sx-tile" style="margin-bottom:6px;padding:6px;" data-edit-key="${editKey}" data-pad-idx="${pIdx}">
+        <div class="sx-tile-header">
+          <span class="tft-ellipsis">KORG EDIT + SPLIT • ${editKey}</span>
+          <div class="tft-inline-group">
+            <label style="display:flex;align-items:center;gap:3px;font-size:11px;">
+              <input type="checkbox" id="korgSplitToggle" ${editCfg.splitEnabled ? "checked" : ""} />
+              <span>SPLIT</span>
+            </label>
+            <button type="button" id="btnKorgTestEdit" class="hw-btn small led-blue active">▶ TEST</button>
+          </div>
+        </div>
+
+        <div class="spd-controls-grid">
+          <label class="spd-control-item">
+            <span>ATTACK <strong id="lblKorgAtk">${Math.round((editCfg.attack ?? 0.005) * 1000)} ms</strong></span>
+            <input type="range" id="korgAtkSlider" min="0.001" max="1.5" step="0.005" value="${editCfg.attack ?? 0.005}" />
+          </label>
+          <label class="spd-control-item">
+            <span>DECAY <strong id="lblKorgDec">${Math.round((editCfg.decay ?? 0.25) * 1000)} ms</strong></span>
+            <input type="range" id="korgDecSlider" min="0.01" max="2.0" step="0.01" value="${editCfg.decay ?? 0.25}" />
+          </label>
+          <label class="spd-control-item">
+            <span>SUSTAIN <strong id="lblKorgSus">${Math.round((editCfg.sustain ?? 0.85) * 100)}%</strong></span>
+            <input type="range" id="korgSusSlider" min="0" max="1" step="0.02" value="${editCfg.sustain ?? 0.85}" />
+          </label>
+          <label class="spd-control-item">
+            <span>RELEASE <strong id="lblKorgRel">${Math.round((editCfg.release ?? 0.22) * 1000)} ms</strong></span>
+            <input type="range" id="korgRelSlider" min="0.01" max="2.5" step="0.01" value="${editCfg.release ?? 0.22}" />
+          </label>
+          <label class="spd-control-item">
+            <span>FILTER CUT <strong id="lblKorgCut">${Math.round(editCfg.cutoffHz ?? 14000)} Hz</strong></span>
+            <input type="range" id="korgCutSlider" min="120" max="20000" step="50" value="${editCfg.cutoffHz ?? 14000}" />
+          </label>
+          <label class="spd-control-item">
+            <span>RESONANCE <strong id="lblKorgRes">${Number(editCfg.resonance ?? 1.2).toFixed(1)}</strong></span>
+            <input type="range" id="korgResSlider" min="0.5" max="12" step="0.1" value="${editCfg.resonance ?? 1.2}" />
+          </label>
+          <label class="spd-control-item">
+            <span>PITCH <strong id="lblKorgPitch">${(editCfg.pitchSemis ?? 0) > 0 ? "+" : ""}${editCfg.pitchSemis ?? 0} st</strong></span>
+            <input type="range" id="korgPitchSlider" min="-24" max="24" step="1" value="${editCfg.pitchSemis ?? 0}" />
+          </label>
+          <label class="spd-control-item">
+            <span>ROOT KEY <strong id="lblKorgRoot">${editCfg.rootKey ?? 60}</strong></span>
+            <input type="number" id="korgRootInput" min="0" max="127" value="${editCfg.rootKey ?? 60}" />
+          </label>
+          <label class="spd-control-item">
+            <span>TRIM IN <strong id="lblKorgTrimS">${Math.round((editCfg.trimStart ?? 0) * 100)}%</strong></span>
+            <input type="range" id="korgTrimStartSlider" min="0" max="0.9" step="0.01" value="${editCfg.trimStart ?? 0}" />
+          </label>
+          <label class="spd-control-item">
+            <span>TRIM OUT <strong id="lblKorgTrimE">${Math.round((editCfg.trimEnd ?? 1) * 100)}%</strong></span>
+            <input type="range" id="korgTrimEndSlider" min="0.1" max="1" step="0.01" value="${editCfg.trimEnd ?? 1}" />
+          </label>
+          <label class="spd-control-item">
+            <span>PAN <strong id="lblKorgPan">${Number(editCfg.pan ?? 0).toFixed(2)}</strong></span>
+            <input type="range" id="korgPanSlider" min="-1" max="1" step="0.05" value="${editCfg.pan ?? 0}" />
+          </label>
+          <label class="spd-control-item" style="justify-content:center;">
+            <span>LOOP SAMPLE</span>
+            <input type="checkbox" id="korgLoopToggle" ${editCfg.loopEnabled ? "checked" : ""} />
+          </label>
+        </div>
+
+        <div id="korgSplitPanel" style="display:${editCfg.splitEnabled ? "block" : "none"};margin-top:6px;padding:6px;border-radius:6px;background:#0d1422;border:1px solid #2b3c58;">
+          <div class="spd-controls-grid">
+            <label class="spd-control-item">
+              <span>SPLIT KEY (&le;A / &gt;B) <strong id="lblKorgSplitPt">${editCfg.splitPoint ?? 60}</strong></span>
+              <input type="range" id="korgSplitPtSlider" min="24" max="96" step="1" value="${editCfg.splitPoint ?? 60}" />
+            </label>
+            <label class="spd-control-item">
+              <span>ZONA A ROOT</span>
+              <input type="number" id="korgZoneARoot" min="0" max="127" value="${editCfg.zoneA?.rootKey ?? 48}" />
+            </label>
+            <label class="spd-control-item">
+              <span>ZONA A WAV</span>
+              <select id="korgZoneAWav" class="tft-select-sm">${wavOptions}</select>
+            </label>
+            <label class="spd-control-item">
+              <span>ZONA B WAV / ROOT</span>
+              <div class="tft-inline-group">
+                <select id="korgZoneBWav" class="tft-select-sm" style="flex:1;">${wavOptionsB}</select>
+                <input type="number" id="korgZoneBRoot" min="0" max="127" value="${editCfg.zoneB?.rootKey ?? 72}" style="width:52px;" />
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-top:8px;padding-top:6px;border-top:1px solid #26344d;display:flex;flex-direction:column;gap:5px;">
+          <div class="sx-tile-header" style="margin-bottom:2px;">
+            <span>PAD ${pIdx + 1} CAPAS (MÁX 3 • VOL INDEPENDIENTE)</span>
+            <div class="tft-inline-group">
+              ${[0, 1, 2, 3]
+                .map(
+                  (n) => `<button type="button" class="hw-btn small ${n === pIdx ? "led-amber active" : ""}" data-korg-pick-pad="${n}">P${n + 1}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+          <div class="tft-btn-row">
+            <select id="korgNewLayerSource" class="tft-select-sm" style="flex:1;">${addableChoices}</select>
+            <button type="button" id="btnKorgTriggerPad" class="hw-btn small led-green active">▶ PAD ${pIdx + 1}</button>
+          </div>
+          ${layerSlotsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function bindKorgAndPadControlsEvents(rerenderCallback) {
+    const box = document.getElementById("korgPadExtensionBox");
+    if (!box || typeof audio.setSampleEditConfig !== "function") return;
+
+    const editKey = box.dataset.editKey || getActiveCreatorEditKey();
+    const pIdx = Number(box.dataset.padIdx || targetPadForAssign || 0);
+
+    const syncKorgValues = (audition = false) => {
+      const splitEn = Boolean(document.getElementById("korgSplitToggle")?.checked);
+      const splitPanel = document.getElementById("korgSplitPanel");
+      if (splitPanel) splitPanel.style.display = splitEn ? "block" : "none";
+
+      const atk = Number(document.getElementById("korgAtkSlider")?.value ?? 0.005);
+      const dec = Number(document.getElementById("korgDecSlider")?.value ?? 0.25);
+      const sus = Number(document.getElementById("korgSusSlider")?.value ?? 0.85);
+      const rel = Number(document.getElementById("korgRelSlider")?.value ?? 0.22);
+      const cut = Number(document.getElementById("korgCutSlider")?.value ?? 14000);
+      const res = Number(document.getElementById("korgResSlider")?.value ?? 1.2);
+      const pitch = Number(document.getElementById("korgPitchSlider")?.value ?? 0);
+      const root = Number(document.getElementById("korgRootInput")?.value ?? 60);
+      const trimS = Number(document.getElementById("korgTrimStartSlider")?.value ?? 0);
+      const trimE = Number(document.getElementById("korgTrimEndSlider")?.value ?? 1);
+      const pan = Number(document.getElementById("korgPanSlider")?.value ?? 0);
+      const loopEn = Boolean(document.getElementById("korgLoopToggle")?.checked);
+      const splitPt = Number(document.getElementById("korgSplitPtSlider")?.value ?? 60);
+      const zAWav = String(document.getElementById("korgZoneAWav")?.value ?? "");
+      const zARoot = Number(document.getElementById("korgZoneARoot")?.value ?? 48);
+      const zBWav = String(document.getElementById("korgZoneBWav")?.value ?? "");
+      const zBRoot = Number(document.getElementById("korgZoneBRoot")?.value ?? 72);
+
+      const updated = audio.setSampleEditConfig(editKey, {
+        attack: atk,
+        decay: dec,
+        sustain: sus,
+        release: rel,
+        cutoffHz: cut,
+        resonance: res,
+        pitchSemis: pitch,
+        rootKey: root,
+        trimStart: trimS,
+        trimEnd: trimE,
+        pan,
+        loopEnabled: loopEn,
+        splitEnabled: splitEn,
+        splitPoint: splitPt,
+        zoneA: { wavId: zAWav, rootKey: zARoot },
+        zoneB: { wavId: zBWav, rootKey: zBRoot }
+      });
+
+      const setText = (id, txt) => {
+        const elTxt = document.getElementById(id);
+        if (elTxt) elTxt.textContent = txt;
+      };
+      setText("lblKorgAtk", `${Math.round((updated.attack ?? 0.005) * 1000)} ms`);
+      setText("lblKorgDec", `${Math.round((updated.decay ?? 0.25) * 1000)} ms`);
+      setText("lblKorgSus", `${Math.round((updated.sustain ?? 0.85) * 100)}%`);
+      setText("lblKorgRel", `${Math.round((updated.release ?? 0.22) * 1000)} ms`);
+      setText("lblKorgCut", `${Math.round(updated.cutoffHz ?? 14000)} Hz`);
+      setText("lblKorgRes", Number(updated.resonance ?? 1.2).toFixed(1));
+      setText("lblKorgPitch", `${(updated.pitchSemis ?? 0) > 0 ? "+" : ""}${updated.pitchSemis ?? 0} st`);
+      setText("lblKorgRoot", String(updated.rootKey ?? 60));
+      setText("lblKorgTrimS", `${Math.round((updated.trimStart ?? 0) * 100)}%`);
+      setText("lblKorgTrimE", `${Math.round((updated.trimEnd ?? 1) * 100)}%`);
+      setText("lblKorgPan", Number(updated.pan ?? 0).toFixed(2));
+      setText("lblKorgSplitPt", String(updated.splitPoint ?? 60));
+
+      saveWorkDraft();
+
+      if (audition) {
+        const activeChSample = typeof audio.getChannelSample === "function" ? audio.getChannelSample(creatorChannel) : null;
+        const wavEntry = activeChSample?.type === "wav"
+          ? (audio.channelWavSamples || []).find((w) => w.id === activeChSample.wavId)
+          : null;
+        if (wavEntry?.buffer && typeof audio.playEditedSampleBuffer === "function") {
+          audio.playEditedSampleBuffer(wavEntry.buffer, 60, 0.45, 100, updated);
+        } else {
+          const prog = (sty.channelPrograms && sty.channelPrograms[creatorChannel]) ?? 27;
+          playStyleMelodicNote(60, 0.4, 0.9, prog, creatorChannel);
+        }
+      }
+    };
+
+    [
+      "korgAtkSlider",
+      "korgDecSlider",
+      "korgSusSlider",
+      "korgRelSlider",
+      "korgCutSlider",
+      "korgResSlider",
+      "korgPitchSlider",
+      "korgRootInput",
+      "korgTrimStartSlider",
+      "korgTrimEndSlider",
+      "korgPanSlider",
+      "korgLoopToggle",
+      "korgSplitToggle",
+      "korgSplitPtSlider",
+      "korgZoneAWav",
+      "korgZoneARoot",
+      "korgZoneBWav",
+      "korgZoneBRoot"
+    ].forEach((id) => {
+      const elCtrl = document.getElementById(id);
+      if (!elCtrl) return;
+      elCtrl.addEventListener("input", () => syncKorgValues(id !== "korgTrimStartSlider" && id !== "korgTrimEndSlider"));
+      elCtrl.addEventListener("change", () => syncKorgValues(true));
+    });
+
+    document.getElementById("btnKorgTestEdit")?.addEventListener("click", () => {
+      syncKorgValues(true);
+    });
+
+    box.querySelectorAll("[data-korg-pick-pad]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        targetPadForAssign = Number(btn.dataset.korgPickPad);
+        if (typeof rerenderCallback === "function") rerenderCallback();
+      });
+    });
+
+    const addLayerFromSelector = () => {
+      if (typeof audio.addSampleToPad !== "function") return;
+      const selVal = String(document.getElementById("korgNewLayerSource")?.value || "");
+      let spec = { sourceType: "gm", name: "001: Piano", volume: 0.85 };
+
+      if (selVal.startsWith("wav:")) {
+        const wId = selVal.slice(4);
+        const wObj = (audio.channelWavSamples || []).find((w) => w.id === wId);
+        spec = {
+          sourceType: "wav",
+          wavId: wId,
+          uid: `wav:${wId}`,
+          name: wObj?.name || wId,
+          volume: 0.85
+        };
+      } else if (selVal.startsWith("sf2:")) {
+        const uid = selVal.slice(4);
+        const sObj = (audio.sampleLibrary || []).find((s) => s.uid === uid);
+        spec = {
+          sourceType: "sf2",
+          uid,
+          name: sObj?.name || uid,
+          volume: 0.85
+        };
+      } else if (selVal.startsWith("gm:")) {
+        const prog = Number(selVal.slice(3)) || 0;
+        spec = {
+          sourceType: "gm",
+          uid: `gm:${prog}`,
+          name: formatVoiceLabel(prog, getVoiceMap()[prog]),
+          volume: 0.85
+        };
+      }
+
+      const res = audio.addSampleToPad(pIdx, spec);
+      if (!res?.ok) {
+        notifyUser(res?.reason || "Máximo 3 samples por pad.");
+        return;
+      }
+      saveWorkDraft();
+      if (typeof rerenderCallback === "function") rerenderCallback();
+    };
+
+    box.querySelectorAll("[data-korg-add-layer]").forEach((btn) => {
+      btn.addEventListener("click", addLayerFromSelector);
+    });
+
+    document.getElementById("btnKorgTriggerPad")?.addEventListener("click", () => {
+      if (!playPadWithMultiLayers(pIdx, 60, 105)) {
+        triggerMemoryPad(pIdx);
+      }
+    });
+
+    box.querySelectorAll("[data-korg-layer-vol]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        if (typeof audio.updatePadLayer === "function") {
+          audio.updatePadLayer(Number(inp.dataset.padIdx), inp.dataset.korgLayerVol, {
+            volume: Number(inp.value)
+          });
+          saveWorkDraft();
+        }
+      });
+    });
+
+    box.querySelectorAll("[data-korg-layer-mute]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (typeof audio.updatePadLayer !== "function" || typeof audio.getPadLayers !== "function") return;
+        const padI = Number(btn.dataset.padIdx);
+        const lId = btn.dataset.korgLayerMute;
+        const cur = audio.getPadLayers(padI).find((x) => x.id === lId);
+        audio.updatePadLayer(padI, lId, { mute: !cur?.mute });
+        saveWorkDraft();
+        if (typeof rerenderCallback === "function") rerenderCallback();
+      });
+    });
+
+    box.querySelectorAll("[data-korg-layer-del]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (typeof audio.removePadLayer === "function") {
+          audio.removePadLayer(Number(btn.dataset.padIdx), btn.dataset.korgLayerDel);
+          saveWorkDraft();
+          if (typeof rerenderCallback === "function") rerenderCallback();
+        }
+      });
+    });
+  }
   function renderMainTab() {
     syncOtsBankUi();
     const bank = getActiveBank();
