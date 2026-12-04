@@ -11,6 +11,7 @@ class AudioEngine {
     this.delayReturnGain = null;
     this.analyser = null;
     this.isMuted = false;
+    this.initKorgAndPadExtensions();
 
     // Cache de buffers de ruido y promesa compartida de IndexedDB
     this._noiseBufferCache = new Map();
@@ -3750,8 +3751,527 @@ async loadSf2File(file, targetChannel = null) {
 
     this.registerVoice(voiceKey || `synth:${ch}:${resolvedNote}:${now}`, sources, envGain, release, stopAt);
   }
-}   
+} 
 
+// =========================================================================
+// BLOQUE COMPLETO PARA AUDIO-ENGINE:
+// - Quantize opcional: OFF, 1/4, 1/8, 1/12 (tresillo), 1/16
+// - Sample Edit estilo Korg: ADSR, Filtro, Pitch/Root/Fine, Trim, Loop, Pan
+// - Key Split en Sample Editor: Split Key + Zona A y Zona B con WAV/Root/Pitch/Nivel
+// - Hasta 3 samples por Pad con volumen, pitch y mute independientes
+// =========================================================================
+
+Object.assign(AudioEngine.prototype, {
+  _clampSafe(val, min, max, fallback = 0) {
+    if (typeof this.clamp === "function") {
+      return this.clamp(val, min, max, fallback);
+    }
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  },
+
+  initKorgAndPadExtensions() {
+    if (!this.quantizeConfig) {
+      this.quantizeConfig = {
+        enabled: false,
+        resolution: "1/8", // "1/4" | "1/8" | "1/12" | "1/16"
+        strength: 1.0,     // 0.0 .. 1.0
+        quantizeLiveInput: true
+      };
+    }
+
+    if (!this.sampleEditConfigs || typeof this.sampleEditConfigs !== "object") {
+      this.sampleEditConfigs = {};
+    }
+
+    if (!Array.isArray(this.padLayers) || this.padLayers.length !== 4) {
+      const existing = Array.isArray(this.padLayers) ? this.padLayers : [];
+      this.padLayers = [0, 1, 2, 3].map((i) => (Array.isArray(existing[i]) ? existing[i] : []));
+    }
+  },
+
+  // -----------------------------------------------------------------------
+  // 1. QUANTIZE (OFF, 1/4, 1/8, 1/12, 1/16)
+  // -----------------------------------------------------------------------
+  setQuantizeConfig(patch = {}) {
+    this.initKorgAndPadExtensions();
+    const validRes = ["1/4", "1/8", "1/12", "1/16"];
+    const nextRes = validRes.includes(patch.resolution)
+      ? patch.resolution
+      : this.quantizeConfig.resolution;
+
+    this.quantizeConfig = {
+      ...this.quantizeConfig,
+      ...patch,
+      resolution: nextRes,
+      enabled:
+        patch.enabled !== undefined
+          ? Boolean(patch.enabled)
+          : patch.resolution === "off"
+            ? false
+            : this.quantizeConfig.enabled,
+      strength: this._clampSafe(patch.strength ?? this.quantizeConfig.strength, 0, 1, 1),
+      quantizeLiveInput:
+        patch.quantizeLiveInput !== undefined
+          ? Boolean(patch.quantizeLiveInput)
+          : this.quantizeConfig.quantizeLiveInput
+    };
+
+    if (typeof this.persistEngineState === "function") {
+      this.persistEngineState();
+    }
+    return { ...this.quantizeConfig };
+  },
+
+  getQuantizeConfig() {
+    this.initKorgAndPadExtensions();
+    return { ...this.quantizeConfig };
+  },
+
+  quantizeStepIndex(stepIndex, totalSteps = 32, overrideCfg = null) {
+    this.initKorgAndPadExtensions();
+    const cfg = overrideCfg || this.quantizeConfig;
+    const raw = Number(stepIndex) || 0;
+    const maxStep = Math.max(1, Number(totalSteps) || 32);
+
+    if (!cfg.enabled || cfg.resolution === "off") {
+      return ((Math.round(raw) % maxStep) + maxStep) % maxStep;
+    }
+
+    const stepSize16 =
+      cfg.resolution === "1/4"
+        ? 4
+        : cfg.resolution === "1/8"
+          ? 2
+          : cfg.resolution === "1/12"
+            ? 4 / 3
+            : 1;
+
+    const snapped = Math.round(raw / stepSize16) * stepSize16;
+    const strength = this._clampSafe(cfg.strength ?? 1, 0, 1, 1);
+    const blended = raw + (snapped - raw) * strength;
+    const rounded = Math.round(blended);
+    return ((rounded % maxStep) + maxStep) % maxStep;
+  },
+
+  quantizePatternChannel(channelSteps = [], resolution = null, strength = null) {
+    this.initKorgAndPadExtensions();
+    const len = Array.isArray(channelSteps) ? channelSteps.length : 32;
+    const activeRes = resolution || this.quantizeConfig.resolution || "1/8";
+    const cfg = {
+      enabled: activeRes !== "off",
+      resolution: activeRes === "off" ? "1/16" : activeRes,
+      strength: strength !== null ? strength : (this.quantizeConfig.strength ?? 1)
+    };
+
+    const result = Array.from({ length: len }, () => []);
+    for (let s = 0; s < len; s++) {
+      const notes = Array.isArray(channelSteps[s]) ? channelSteps[s] : [];
+      if (!notes.length) continue;
+      const targetStep = this.quantizeStepIndex(s, len, cfg);
+      notes.forEach((n) => {
+        if (!result[targetStep].includes(n)) {
+          result[targetStep].push(n);
+        }
+      });
+    }
+    return result;
+  },
+
+  // -----------------------------------------------------------------------
+  // 2. KORG-STYLE SAMPLE EDIT + KEY SPLIT
+  // -----------------------------------------------------------------------
+  getDefaultSampleEditConfig(targetKey = "default") {
+    return {
+      key: String(targetKey),
+      attack: 0.005,
+      decay: 0.25,
+      sustain: 0.85,
+      release: 0.22,
+      filterType: "lowpass",
+      cutoffHz: 14000,
+      resonance: 1.2,
+      filterEnvAmt: 0.0,
+      rootKey: 60,
+      pitchSemis: 0,
+      fineCents: 0,
+      trimStart: 0.0,
+      trimEnd: 1.0,
+      loopEnabled: false,
+      loopStart: 0.15,
+      loopEnd: 0.85,
+      level: 1.0,
+      pan: 0.0,
+      splitEnabled: false,
+      splitPoint: 60,
+      zoneA: {
+        wavId: "",
+        rootKey: 48,
+        pitchSemis: 0,
+        level: 1.0
+      },
+      zoneB: {
+        wavId: "",
+        rootKey: 72,
+        pitchSemis: 0,
+        level: 1.0
+      }
+    };
+  },
+
+  getSampleEditConfig(targetKey) {
+    this.initKorgAndPadExtensions();
+    const k = String(targetKey ?? "default");
+    if (!this.sampleEditConfigs[k]) {
+      this.sampleEditConfigs[k] = this.getDefaultSampleEditConfig(k);
+    }
+    return JSON.parse(JSON.stringify(this.sampleEditConfigs[k]));
+  },
+
+  setSampleEditConfig(targetKey, patch = {}) {
+    this.initKorgAndPadExtensions();
+    const k = String(targetKey ?? "default");
+    const cur = this.getSampleEditConfig(k);
+
+    const trimStart =
+      patch.trimStart !== undefined
+        ? this._clampSafe(patch.trimStart, 0, 0.92, cur.trimStart)
+        : cur.trimStart;
+    const trimEnd =
+      patch.trimEnd !== undefined
+        ? this._clampSafe(patch.trimEnd, trimStart + 0.03, 1.0, cur.trimEnd)
+        : cur.trimEnd;
+
+    const loopStart =
+      patch.loopStart !== undefined
+        ? this._clampSafe(patch.loopStart, 0, 0.94, cur.loopStart)
+        : cur.loopStart;
+    const loopEnd =
+      patch.loopEnd !== undefined
+        ? this._clampSafe(patch.loopEnd, loopStart + 0.02, 1.0, cur.loopEnd)
+        : cur.loopEnd;
+
+    const next = {
+      ...cur,
+      ...patch,
+      attack: this._clampSafe(patch.attack ?? cur.attack, 0.001, 2.5, cur.attack),
+      decay: this._clampSafe(patch.decay ?? cur.decay, 0.01, 3.0, cur.decay),
+      sustain: this._clampSafe(patch.sustain ?? cur.sustain, 0, 1, cur.sustain),
+      release: this._clampSafe(patch.release ?? cur.release, 0.01, 4.0, cur.release),
+      filterType: ["lowpass", "bandpass", "highpass"].includes(patch.filterType)
+        ? patch.filterType
+        : cur.filterType,
+      cutoffHz: this._clampSafe(patch.cutoffHz ?? cur.cutoffHz, 120, 20000, cur.cutoffHz),
+      resonance: this._clampSafe(patch.resonance ?? cur.resonance, 0.5, 12, cur.resonance),
+      filterEnvAmt: this._clampSafe(patch.filterEnvAmt ?? cur.filterEnvAmt, -6000, 6000, cur.filterEnvAmt),
+      rootKey: Math.round(this._clampSafe(patch.rootKey ?? cur.rootKey, 0, 127, cur.rootKey)),
+      pitchSemis: this._clampSafe(patch.pitchSemis ?? cur.pitchSemis, -24, 24, cur.pitchSemis),
+      fineCents: this._clampSafe(patch.fineCents ?? cur.fineCents, -100, 100, cur.fineCents),
+      trimStart,
+      trimEnd,
+      loopEnabled: patch.loopEnabled !== undefined ? Boolean(patch.loopEnabled) : cur.loopEnabled,
+      loopStart,
+      loopEnd,
+      level: this._clampSafe(patch.level ?? cur.level, 0, 1.5, cur.level),
+      pan: this._clampSafe(patch.pan ?? cur.pan, -1, 1, cur.pan),
+      splitEnabled: patch.splitEnabled !== undefined ? Boolean(patch.splitEnabled) : cur.splitEnabled,
+      splitPoint: Math.round(this._clampSafe(patch.splitPoint ?? cur.splitPoint, 12, 115, cur.splitPoint)),
+      zoneA: {
+        ...cur.zoneA,
+        ...(patch.zoneA || {}),
+        wavId: patch.zoneA?.wavId !== undefined ? String(patch.zoneA.wavId) : cur.zoneA.wavId,
+        rootKey: Math.round(this._clampSafe(patch.zoneA?.rootKey ?? cur.zoneA.rootKey, 0, 127, 48)),
+        pitchSemis: this._clampSafe(patch.zoneA?.pitchSemis ?? cur.zoneA.pitchSemis, -24, 24, 0),
+        level: this._clampSafe(patch.zoneA?.level ?? cur.zoneA.level, 0, 1.5, 1.0)
+      },
+      zoneB: {
+        ...cur.zoneB,
+        ...(patch.zoneB || {}),
+        wavId: patch.zoneB?.wavId !== undefined ? String(patch.zoneB.wavId) : cur.zoneB.wavId,
+        rootKey: Math.round(this._clampSafe(patch.zoneB?.rootKey ?? cur.zoneB.rootKey, 0, 127, 72)),
+        pitchSemis: this._clampSafe(patch.zoneB?.pitchSemis ?? cur.zoneB.pitchSemis, -24, 24, 0),
+        level: this._clampSafe(patch.zoneB?.level ?? cur.zoneB.level, 0, 1.5, 1.0)
+      }
+    };
+
+    this.sampleEditConfigs[k] = next;
+    if (typeof this.persistEngineState === "function") {
+      this.persistEngineState();
+    }
+    return JSON.parse(JSON.stringify(next));
+  },
+
+  playEditedSampleBuffer(
+    buffer,
+    midiNote,
+    durationSec = 0.45,
+    velocity = 95,
+    editCfg = null,
+    bus = null,
+    voiceKey = null,
+    extraGainScale = 1.0
+  ) {
+    if (!buffer) return false;
+    if (typeof this.ensureContext === "function") this.ensureContext();
+    if (!this.ctx) return false;
+    this.initKorgAndPadExtensions();
+
+    const cfg = editCfg || this.getDefaultSampleEditConfig("default");
+    const note = this._clampSafe(Number(midiNote) || 60, 0, 127, 60);
+    const midiVel = this._clampSafe(velocity, 1, 127, 95);
+    const vel = this._clampSafe(midiVel / 127, 0.05, 1.0, 0.75);
+
+    let activeBuffer = buffer;
+    let rootKey = cfg.rootKey ?? 60;
+    let pitchSemis = cfg.pitchSemis ?? 0;
+    let zoneGain = 1.0;
+
+    if (cfg.splitEnabled) {
+      const isLowerZone = note <= (cfg.splitPoint ?? 60);
+      const zone = isLowerZone ? cfg.zoneA : cfg.zoneB;
+      if (zone?.wavId && Array.isArray(this.channelWavSamples)) {
+        const zWav = this.channelWavSamples.find((w) => w.id === zone.wavId);
+        if (zWav?.buffer) activeBuffer = zWav.buffer;
+      }
+      rootKey = zone?.rootKey ?? rootKey;
+      pitchSemis = (zone?.pitchSemis ?? 0) + (cfg.pitchSemis ?? 0);
+      zoneGain = zone?.level ?? 1.0;
+    }
+
+    const now = this.ctx.currentTime;
+    const durBuf = activeBuffer.duration || 0.25;
+    const startSec = this._clampSafe((cfg.trimStart ?? 0) * durBuf, 0, durBuf * 0.92, 0);
+    const endSec = this._clampSafe((cfg.trimEnd ?? 1) * durBuf, startSec + 0.02, durBuf, durBuf);
+    const sliceDur = Math.max(0.02, endSec - startSec);
+
+    const totalSemis = note - rootKey + pitchSemis + (cfg.fineCents ?? 0) / 100;
+    const rate = this._clampSafe(Math.pow(2, totalSemis / 12), 0.15, 5.0, 1.0);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = activeBuffer;
+    src.playbackRate.setValueAtTime(rate, now);
+
+    if (cfg.loopEnabled) {
+      const lStart = this._clampSafe((cfg.loopStart ?? 0.1) * durBuf, 0, durBuf * 0.94, 0);
+      const lEnd = this._clampSafe((cfg.loopEnd ?? 0.9) * durBuf, lStart + 0.015, durBuf, durBuf);
+      if (lEnd > lStart + 0.01) {
+        src.loop = true;
+        src.loopStart = lStart;
+        src.loopEnd = lEnd;
+      }
+    }
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = cfg.filterType || "lowpass";
+    filter.Q.setValueAtTime(this._clampSafe(cfg.resonance ?? 1.2, 0.5, 12, 1.2), now);
+
+    const baseCut = this._clampSafe(cfg.cutoffHz ?? 14000, 120, 20000, 14000);
+    const envAmt = Number(cfg.filterEnvAmt ?? 0);
+    const peakCut = this._clampSafe(baseCut + envAmt * vel, 90, 20000, baseCut);
+    const atk = Math.max(0.001, cfg.attack ?? 0.005);
+    const dec = Math.max(0.01, cfg.decay ?? 0.25);
+    const sus = this._clampSafe(cfg.sustain ?? 0.85, 0, 1, 0.85);
+    const rel = Math.max(0.01, cfg.release ?? 0.22);
+    const hold = Math.max(0.06, Number(durationSec) || 0.45);
+
+    filter.frequency.setValueAtTime(Math.max(90, baseCut), now);
+    filter.frequency.linearRampToValueAtTime(peakCut, now + Math.max(0.005, atk));
+    filter.frequency.setTargetAtTime(Math.max(90, baseCut), now + Math.max(0.01, atk), Math.max(0.04, dec));
+
+    const envGain = this.ctx.createGain();
+    const peak = this._clampSafe(
+      vel * (cfg.level ?? 1.0) * zoneGain * extraGainScale * 0.85,
+      0.0005,
+      1.2,
+      0.7
+    );
+
+    envGain.gain.setValueAtTime(0.0001, now);
+    envGain.gain.linearRampToValueAtTime(peak, now + atk);
+    envGain.gain.setTargetAtTime(Math.max(0.0004, peak * sus), now + atk, dec * 0.45);
+    envGain.gain.setTargetAtTime(0.0002, now + atk + hold, rel * 0.4);
+
+    let tailNode = envGain;
+    if (typeof this.ctx.createStereoPanner === "function") {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(this._clampSafe(cfg.pan ?? 0, -1, 1, 0), now);
+      envGain.connect(panner);
+      tailNode = panner;
+    }
+
+    const targetBus = bus || this.leadGain || this.masterGain || this.ctx.destination;
+    src.connect(filter);
+    filter.connect(envGain);
+    tailNode.connect(targetBus);
+
+    const maxPlayTime = src.loop
+      ? hold + rel * 4.5 + 0.1
+      : Math.min(sliceDur / rate + 0.05, hold + rel * 4.5 + 0.1);
+    const stopAt = now + Math.max(0.05, maxPlayTime);
+
+    if (src.loop) {
+      src.start(now, startSec);
+    } else {
+      src.start(now, startSec, sliceDur);
+    }
+    src.stop(stopAt);
+
+    if (voiceKey && typeof this.registerVoice === "function") {
+      this.registerVoice(voiceKey, [src], envGain, rel, stopAt);
+    }
+    return true;
+  },
+
+  // -----------------------------------------------------------------------
+  // 3. HASTA 3 SAMPLES POR PAD CON VOLUMEN INDEPENDIENTE
+  // -----------------------------------------------------------------------
+  getPadLayers(padIndex) {
+    this.initKorgAndPadExtensions();
+    const idx = Math.max(0, Math.min(3, Number(padIndex) || 0));
+    return (this.padLayers[idx] || []).slice(0, 3).map((l) => ({ ...l }));
+  },
+
+  addSampleToPad(padIndex, sampleSpec = {}) {
+    this.initKorgAndPadExtensions();
+    const idx = Math.max(0, Math.min(3, Number(padIndex) || 0));
+    if (!Array.isArray(this.padLayers[idx])) this.padLayers[idx] = [];
+
+    if (this.padLayers[idx].length >= 3) {
+      return {
+        ok: false,
+        reason: "Máximo 3 samples por pad.",
+        layers: this.getPadLayers(idx)
+      };
+    }
+
+    const layer = {
+      id: `layer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      uid: sampleSpec.uid || "",
+      sourceType: sampleSpec.sourceType || "wav",
+      wavId: sampleSpec.wavId || "",
+      bankId: sampleSpec.bankId || "",
+      presetIndex: sampleSpec.presetIndex ?? -1,
+      name: sampleSpec.name || `Sample ${this.padLayers[idx].length + 1}`,
+      volume: this._clampSafe(sampleSpec.volume ?? 0.85, 0, 1.5, 0.85),
+      pitchSemis: this._clampSafe(sampleSpec.pitchSemis ?? 0, -24, 24, 0),
+      mute: Boolean(sampleSpec.mute)
+    };
+
+    this.padLayers[idx].push(layer);
+    if (typeof this.persistEngineState === "function") {
+      this.persistEngineState();
+    }
+    return { ok: true, layer, layers: this.getPadLayers(idx) };
+  },
+
+  updatePadLayer(padIndex, layerId, patch = {}) {
+    this.initKorgAndPadExtensions();
+    const idx = Math.max(0, Math.min(3, Number(padIndex) || 0));
+    const list = this.padLayers[idx] || [];
+    const target = list.find((l) => l.id === layerId);
+    if (!target) return null;
+
+    if (patch.volume !== undefined) target.volume = this._clampSafe(patch.volume, 0, 1.5, target.volume);
+    if (patch.pitchSemis !== undefined) target.pitchSemis = this._clampSafe(patch.pitchSemis, -24, 24, target.pitchSemis);
+    if (patch.mute !== undefined) target.mute = Boolean(patch.mute);
+    if (patch.name !== undefined) target.name = String(patch.name);
+
+    if (typeof this.persistEngineState === "function") {
+      this.persistEngineState();
+    }
+    return { ...target };
+  },
+
+  removePadLayer(padIndex, layerId) {
+    this.initKorgAndPadExtensions();
+    const idx = Math.max(0, Math.min(3, Number(padIndex) || 0));
+    this.padLayers[idx] = (this.padLayers[idx] || []).filter((l) => l.id !== layerId);
+    if (typeof this.persistEngineState === "function") {
+      this.persistEngineState();
+    }
+    return this.getPadLayers(idx);
+  },
+
+  triggerMultiSamplePad(padIndex, midiNote = 60, velocity = 100) {
+    this.initKorgAndPadExtensions();
+    const idx = Math.max(0, Math.min(3, Number(padIndex) || 0));
+    const layers = this.padLayers[idx] || [];
+    if (!layers.length) return false;
+
+    if (typeof this.ensureContext === "function") this.ensureContext();
+    let playedAny = false;
+
+    layers.slice(0, 3).forEach((layer, lIdx) => {
+      if (layer.mute || (layer.volume ?? 0) <= 0.001) return;
+
+      const noteWithPitch = this._clampSafe(Number(midiNote) + (layer.pitchSemis || 0), 0, 127, 60);
+      const layerVel = this._clampSafe(Number(velocity) * (layer.volume ?? 0.85), 1, 127, 90);
+
+      if (layer.wavId && Array.isArray(this.channelWavSamples)) {
+        const wav = this.channelWavSamples.find((w) => w.id === layer.wavId);
+        if (wav?.buffer) {
+          const editCfg = this.getSampleEditConfig(`wav:${wav.id}`);
+          editCfg.rootKey = wav.rootKey ?? editCfg.rootKey;
+          if (
+            this.playEditedSampleBuffer(
+              wav.buffer,
+              noteWithPitch,
+              0.55,
+              layerVel,
+              editCfg,
+              this.leadGain || this.masterGain,
+              `pad:${idx}:l${lIdx}`
+            )
+          ) {
+            playedAny = true;
+          }
+          return;
+        }
+      }
+
+      if (layer.uid && layer.uid.startsWith("sf2:") && Array.isArray(this.sf2Banks)) {
+        const parts = layer.uid.split(":");
+        const bank = this.sf2Banks.find((b) => b.id === parts[1]);
+        const preset = bank?.presets?.[Number(parts[2])];
+        const firstZone = preset?.zones?.[0];
+        if (firstZone?.buffer) {
+          const editCfg = this.getSampleEditConfig(layer.uid);
+          editCfg.rootKey = firstZone.rootKey ?? editCfg.rootKey;
+          if (
+            this.playEditedSampleBuffer(
+              firstZone.buffer,
+              noteWithPitch,
+              0.55,
+              layerVel,
+              editCfg,
+              this.leadGain || this.masterGain,
+              `pad:${idx}:l${lIdx}`
+            )
+          ) {
+            playedAny = true;
+          }
+          return;
+        }
+      }
+
+      if (layer.uid && typeof this.playSampleLibraryItem === "function") {
+        if (
+          this.playSampleLibraryItem(
+            layer.uid,
+            noteWithPitch,
+            0.5,
+            (layerVel / 127) * (layer.volume ?? 0.85)
+          )
+        ) {
+          playedAny = true;
+        }
+      }
+    });
+
+    return playedAny;
+  }
+});
 window.AudioEngine = AudioEngine;
 
 const GM_XG_MAP = {
