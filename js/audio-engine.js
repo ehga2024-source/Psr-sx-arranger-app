@@ -3319,7 +3319,7 @@ async loadSf2File(file, targetChannel = null) {
     return true;
   }
 
-    getGmSynthProfile(program) {
+   getGmSynthProfile(program) {
     const p = Math.round(this.clamp(program, 0, 127, 0));
 
     const profiles = {
@@ -3466,11 +3466,12 @@ async loadSf2File(file, targetChannel = null) {
       117: { wave1: "triangle", wave2: "sine", osc2Gain: 0.52, detune2: 3, semitone2: 0, attack: 0.004, decay: 0.2, sustain: 0.18, release: 0.22, filterStart: 1800, filterEnd: 460, q: 1.5, vibratoRate: 0 },
       118: { wave1: "sine", wave2: "square", osc2Gain: 0.62, detune2: 8, semitone2: 0, attack: 0.002, decay: 0.16, sustain: 0.14, release: 0.16, filterStart: 2600, filterEnd: 520, q: 3.2, vibratoRate: 0 },
       119: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.55, detune2: 12, semitone2: 12, attack: 0.26, decay: 0.14, sustain: 0.35, release: 0.12, filterStart: 1200, filterEnd: 4800, q: 1.6, vibratoRate: 0 }
-      };
+    };
 
     return profiles[p] || profiles[0];
+  }
 
-    playSynthInstrument(
+  playSynthInstrument(
     program,
     midiNote,
     durationSec = 0.25,
@@ -3695,8 +3696,9 @@ async loadSf2File(file, targetChannel = null) {
     }
 
     this.registerVoice(voiceKey || `synth:${ch}:${resolvedNote}:${now}`, sources, envGain, release, stopAt);
-   }
-}
+  }
+}   
+
 window.AudioEngine = AudioEngine;
 
 const GM_XG_MAP = {
