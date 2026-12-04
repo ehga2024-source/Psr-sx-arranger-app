@@ -3319,257 +3319,158 @@ async loadSf2File(file, targetChannel = null) {
     return true;
   }
 
-  getGmSynthProfile(program) {
+    getGmSynthProfile(program) {
     const p = Math.round(this.clamp(program, 0, 127, 0));
 
-    // 0..7: Piano
-    if (p <= 7) {
-      const base = {
-        wave1: "triangle",
-        wave2: "sine",
-        osc2Gain: 0.45,
-        detune2: 3,
-        semitone2: 0,
-        attack: 0.006,
-        decay: 0.35,
-        sustain: 0.25,
-        release: 0.35,
-        filterStart: 3100,
-        filterEnd: 820,
-        q: 1.1,
-        vibratoRate: 0
-      };
-      if (p === 1) { base.filterStart = 4300; base.filterEnd = 1150; base.detune2 = 6; }
-      if (p === 2) { base.wave2 = "triangle"; base.sustain = 0.42; base.filterStart = 3500; }
-      if (p === 3) { base.detune2 = 14; base.q = 1.6; base.filterStart = 3600; }
-      if (p === 4) { base.wave1 = "sine"; base.wave2 = "triangle"; base.osc2Gain = 0.6; base.sustain = 0.58; base.vibratoRate = 4.2; }
-      if (p === 5) { base.wave1 = "triangle"; base.wave2 = "sine"; base.detune2 = 7; base.sustain = 0.52; base.filterStart = 3700; base.vibratoRate = 5.0; }
-      if (p === 6) { base.wave1 = "sawtooth"; base.wave2 = "triangle"; base.osc2Gain = 0.5; base.attack = 0.002; base.decay = 0.14; base.sustain = 0.12; base.release = 0.14; base.filterStart = 4600; base.filterEnd = 900; base.q = 2.2; }
-      if (p === 7) { base.wave1 = "sawtooth"; base.wave2 = "square"; base.osc2Gain = 0.55; base.detune2 = 5; base.attack = 0.003; base.decay = 0.16; base.sustain = 0.22; base.release = 0.15; base.filterStart = 4200; base.filterEnd = 700; base.q = 3.8; }
-      return base;
-    }
+    const profiles = {
+      // 0..7: Piano
+      0: { wave1: "triangle", wave2: "sine", osc2Gain: 0.45, detune2: 3, semitone2: 0, attack: 0.006, decay: 0.35, sustain: 0.25, release: 0.35, filterStart: 3100, filterEnd: 820, q: 1.1, vibratoRate: 0 },
+      1: { wave1: "triangle", wave2: "sine", osc2Gain: 0.55, detune2: 6, semitone2: 0, attack: 0.004, decay: 0.32, sustain: 0.28, release: 0.34, filterStart: 4300, filterEnd: 1150, q: 1.3, vibratoRate: 0 },
+      2: { wave1: "triangle", wave2: "triangle", osc2Gain: 0.52, detune2: 4, semitone2: 0, attack: 0.005, decay: 0.34, sustain: 0.42, release: 0.36, filterStart: 3500, filterEnd: 980, q: 1.2, vibratoRate: 0 },
+      3: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.48, detune2: 14, semitone2: 0, attack: 0.005, decay: 0.26, sustain: 0.24, release: 0.28, filterStart: 3600, filterEnd: 920, q: 1.6, vibratoRate: 0 },
+      4: { wave1: "sine", wave2: "triangle", osc2Gain: 0.6, detune2: 4, semitone2: 12, attack: 0.008, decay: 0.32, sustain: 0.58, release: 0.38, filterStart: 2900, filterEnd: 850, q: 1.1, vibratoRate: 4.2 },
+      5: { wave1: "triangle", wave2: "sine", osc2Gain: 0.58, detune2: 7, semitone2: 12, attack: 0.006, decay: 0.3, sustain: 0.52, release: 0.36, filterStart: 3700, filterEnd: 1050, q: 1.3, vibratoRate: 5.0 },
+      6: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.5, detune2: 3, semitone2: 12, attack: 0.002, decay: 0.14, sustain: 0.12, release: 0.14, filterStart: 4600, filterEnd: 900, q: 2.2, vibratoRate: 0 },
+      7: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.55, detune2: 5, semitone2: 0, attack: 0.003, decay: 0.16, sustain: 0.22, release: 0.15, filterStart: 4200, filterEnd: 700, q: 3.8, vibratoRate: 0 },
 
-    // 8..15: Chromatic Percussion
-    if (p <= 15) {
-      const base = {
-        wave1: "sine",
-        wave2: "triangle",
-        osc2Gain: 0.5,
-        detune2: 6,
-        semitone2: 12,
-        attack: 0.003,
-        decay: 0.22,
-        sustain: 0.16,
-        release: 0.24,
-        filterStart: 4400,
-        filterEnd: 1050,
-        q: 1.4,
-        vibratoRate: 0
-      };
-      if (p === 8 || p === 9 || p === 10) { base.semitone2 = 24; base.osc2Gain = 0.35; base.release = 0.36; }
-      if (p === 11) { base.vibratoRate = 5.6; base.sustain = 0.28; base.release = 0.34; }
-      if (p === 12 || p === 13) { base.wave1 = "triangle"; base.wave2 = "sine"; base.semitone2 = 12; base.decay = 0.14; base.sustain = 0.08; base.release = 0.14; }
-      if (p === 14) { base.semitone2 = 19; base.osc2Gain = 0.45; base.release = 0.45; }
-      return base;
-    }
+      // 8..15: Chromatic Percussion
+      8: { wave1: "sine", wave2: "triangle", osc2Gain: 0.35, detune2: 4, semitone2: 24, attack: 0.002, decay: 0.2, sustain: 0.12, release: 0.34, filterStart: 4800, filterEnd: 1300, q: 1.2, vibratoRate: 0 },
+      9: { wave1: "sine", wave2: "sine", osc2Gain: 0.32, detune2: 2, semitone2: 24, attack: 0.002, decay: 0.18, sustain: 0.1, release: 0.36, filterStart: 5400, filterEnd: 1600, q: 1.1, vibratoRate: 0 },
+      10: { wave1: "triangle", wave2: "sine", osc2Gain: 0.38, detune2: 5, semitone2: 24, attack: 0.002, decay: 0.16, sustain: 0.1, release: 0.28, filterStart: 5000, filterEnd: 1400, q: 1.3, vibratoRate: 0 },
+      11: { wave1: "sine", wave2: "triangle", osc2Gain: 0.52, detune2: 6, semitone2: 12, attack: 0.005, decay: 0.26, sustain: 0.28, release: 0.36, filterStart: 3800, filterEnd: 950, q: 1.4, vibratoRate: 5.6 },
+      12: { wave1: "triangle", wave2: "sine", osc2Gain: 0.48, detune2: 4, semitone2: 12, attack: 0.003, decay: 0.14, sustain: 0.08, release: 0.15, filterStart: 3400, filterEnd: 780, q: 1.5, vibratoRate: 0 },
+      13: { wave1: "triangle", wave2: "sine", osc2Gain: 0.42, detune2: 5, semitone2: 12, attack: 0.002, decay: 0.12, sustain: 0.06, release: 0.12, filterStart: 4500, filterEnd: 1100, q: 1.7, vibratoRate: 0 },
+      14: { wave1: "sine", wave2: "triangle", osc2Gain: 0.45, detune2: 3, semitone2: 19, attack: 0.004, decay: 0.3, sustain: 0.2, release: 0.46, filterStart: 4200, filterEnd: 1000, q: 1.4, vibratoRate: 0 },
+      15: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.46, detune2: 8, semitone2: 12, attack: 0.004, decay: 0.22, sustain: 0.18, release: 0.25, filterStart: 3900, filterEnd: 920, q: 1.8, vibratoRate: 0 },
 
-    // 16..23: Organ & Accordion
-    if (p <= 23) {
-      const isAcc = p >= 21;
-      const base = {
-        wave1: isAcc ? "sawtooth" : "sine",
-        wave2: isAcc ? "triangle" : "sine",
-        osc2Gain: isAcc ? 0.55 : 0.65,
-        detune2: isAcc ? 8 : 2,
-        semitone2: isAcc ? 0 : 12,
-        attack: isAcc ? 0.025 : 0.01,
-        decay: 0.06,
-        sustain: 0.85,
-        release: isAcc ? 0.16 : 0.1,
-        filterStart: isAcc ? 2700 : 3200,
-        filterEnd: isAcc ? 1400 : 2500,
-        q: isAcc ? 1.8 : 1.0,
-        vibratoRate: isAcc ? 5.2 : 0
-      };
-      if (p === 17) { base.semitone2 = 19; base.attack = 0.004; }
-      if (p === 18) { base.wave1 = "sawtooth"; base.wave2 = "square"; base.q = 2.2; base.vibratoRate = 5.0; }
-      if (p === 19) { base.semitone2 = 12; base.osc2Gain = 0.75; base.attack = 0.04; base.release = 0.35; }
-      if (p === 22) { base.wave1 = "square"; base.wave2 = "triangle"; base.q = 2.6; base.vibratoRate = 5.8; }
-      return base;
-    }
+      // 16..23: Organ & Accordion
+      16: { wave1: "sine", wave2: "sine", osc2Gain: 0.65, detune2: 2, semitone2: 12, attack: 0.012, decay: 0.06, sustain: 0.86, release: 0.12, filterStart: 3200, filterEnd: 2400, q: 1.0, vibratoRate: 0 },
+      17: { wave1: "sine", wave2: "triangle", osc2Gain: 0.62, detune2: 3, semitone2: 19, attack: 0.004, decay: 0.08, sustain: 0.8, release: 0.12, filterStart: 3600, filterEnd: 2200, q: 1.3, vibratoRate: 4.5 },
+      18: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.65, detune2: 7, semitone2: 12, attack: 0.008, decay: 0.06, sustain: 0.88, release: 0.14, filterStart: 3900, filterEnd: 2100, q: 2.2, vibratoRate: 5.0 },
+      19: { wave1: "sine", wave2: "triangle", osc2Gain: 0.75, detune2: 4, semitone2: 12, attack: 0.045, decay: 0.12, sustain: 0.9, release: 0.38, filterStart: 2800, filterEnd: 1700, q: 1.2, vibratoRate: 3.5 },
+      20: { wave1: "triangle", wave2: "square", osc2Gain: 0.55, detune2: 5, semitone2: 12, attack: 0.02, decay: 0.08, sustain: 0.82, release: 0.16, filterStart: 2900, filterEnd: 1600, q: 1.5, vibratoRate: 4.0 },
+      21: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.58, detune2: 8, semitone2: 0, attack: 0.025, decay: 0.07, sustain: 0.85, release: 0.18, filterStart: 2700, filterEnd: 1450, q: 1.8, vibratoRate: 5.2 },
+      22: { wave1: "square", wave2: "triangle", osc2Gain: 0.52, detune2: 6, semitone2: 0, attack: 0.015, decay: 0.06, sustain: 0.84, release: 0.15, filterStart: 3300, filterEnd: 1650, q: 2.6, vibratoRate: 5.8 },
+      23: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.6, detune2: 10, semitone2: 0, attack: 0.03, decay: 0.08, sustain: 0.86, release: 0.2, filterStart: 2600, filterEnd: 1300, q: 2.0, vibratoRate: 5.5 },
 
-    // 24..31: Guitar
-    if (p <= 31) {
-      const isDist = p >= 29 && p <= 31;
-      const base = {
-        wave1: p === 24 || p === 25 ? "triangle" : "sawtooth",
-        wave2: p === 24 || p === 25 ? "sine" : isDist ? "square" : "triangle",
-        osc2Gain: 0.5,
-        detune2: isDist ? 12 : 5,
-        semitone2: p === 31 ? 12 : 0,
-        attack: 0.006,
-        decay: 0.24,
-        sustain: isDist ? 0.68 : 0.3,
-        release: 0.25,
-        filterStart: isDist ? 3900 : 2800,
-        filterEnd: isDist ? 1750 : 880,
-        q: isDist ? 3.0 : 1.3,
-        vibratoRate: p === 26 ? 4.2 : 0
-      };
-      if (p === 25) { base.filterStart = 3500; base.detune2 = 7; }
-      if (p === 27) { base.osc2Gain = 0.38; base.sustain = 0.45; }
-      if (p === 28) { base.decay = 0.07; base.sustain = 0.1; base.release = 0.08; base.filterStart = 1200; base.filterEnd = 420; }
-      if (p === 30) { base.osc2Gain = 0.72; base.q = 3.8; base.filterEnd = 2100; }
-      return base;
-    }
+      // 24..31: Guitar
+      24: { wave1: "triangle", wave2: "sine", osc2Gain: 0.5, detune2: 4, semitone2: 0, attack: 0.006, decay: 0.25, sustain: 0.28, release: 0.26, filterStart: 2600, filterEnd: 780, q: 1.2, vibratoRate: 0 },
+      25: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.54, detune2: 7, semitone2: 0, attack: 0.005, decay: 0.24, sustain: 0.32, release: 0.26, filterStart: 3500, filterEnd: 960, q: 1.5, vibratoRate: 0 },
+      26: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.48, detune2: 5, semitone2: 0, attack: 0.012, decay: 0.26, sustain: 0.46, release: 0.3, filterStart: 2400, filterEnd: 850, q: 1.4, vibratoRate: 4.2 },
+      27: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.38, detune2: 4, semitone2: 0, attack: 0.006, decay: 0.22, sustain: 0.45, release: 0.24, filterStart: 3100, filterEnd: 980, q: 1.3, vibratoRate: 2.5 },
+      28: { wave1: "triangle", wave2: "square", osc2Gain: 0.45, detune2: 6, semitone2: 0, attack: 0.002, decay: 0.07, sustain: 0.08, release: 0.08, filterStart: 1200, filterEnd: 420, q: 1.8, vibratoRate: 0 },
+      29: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.62, detune2: 11, semitone2: 0, attack: 0.005, decay: 0.22, sustain: 0.68, release: 0.24, filterStart: 3600, filterEnd: 1650, q: 2.8, vibratoRate: 3.5 },
+      30: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.72, detune2: 13, semitone2: 0, attack: 0.004, decay: 0.24, sustain: 0.74, release: 0.26, filterStart: 4200, filterEnd: 2100, q: 3.8, vibratoRate: 4.0 },
+      31: { wave1: "sine", wave2: "triangle", osc2Gain: 0.55, detune2: 3, semitone2: 12, attack: 0.008, decay: 0.22, sustain: 0.25, release: 0.28, filterStart: 4600, filterEnd: 1400, q: 1.6, vibratoRate: 4.8 },
 
-    // 32..39: Bass
-    if (p <= 39) {
-      const isSynth = p === 38 || p === 39;
-      const base = {
-        wave1: isSynth ? "sawtooth" : "triangle",
-        wave2: isSynth ? "square" : "sine",
-        osc2Gain: isSynth ? 0.6 : 0.45,
-        detune2: -4,
-        semitone2: 0,
-        attack: 0.006,
-        decay: 0.18,
-        sustain: isSynth ? 0.72 : 0.55,
-        release: 0.18,
-        filterStart: isSynth ? 1750 : 1150,
-        filterEnd: isSynth ? 620 : 420,
-        q: 1.8,
-        vibratoRate: 0
-      };
-      if (p === 32) { base.wave1 = "sine"; base.wave2 = "triangle"; base.filterStart = 950; base.filterEnd = 360; }
-      if (p === 34) { base.wave2 = "sawtooth"; base.osc2Gain = 0.55; base.filterStart = 1650; base.q = 2.2; }
-      if (p === 35) { base.filterStart = 1300; base.filterEnd = 520; base.q = 2.5; }
-      if (p === 36 || p === 37) { base.wave1 = "triangle"; base.wave2 = "sawtooth"; base.osc2Gain = 0.75; base.detune2 = 10; base.decay = 0.12; base.sustain = 0.35; base.filterStart = 2600; base.filterEnd = 480; base.q = 3.4; }
-      if (p === 39) { base.osc2Gain = 0.75; base.detune2 = -10; base.filterStart = 2100; }
-      return base;
-    }
+      // 32..39: Bass
+      32: { wave1: "sine", wave2: "triangle", osc2Gain: 0.42, detune2: -3, semitone2: 0, attack: 0.008, decay: 0.2, sustain: 0.52, release: 0.2, filterStart: 950, filterEnd: 360, q: 1.5, vibratoRate: 0 },
+      33: { wave1: "triangle", wave2: "sine", osc2Gain: 0.48, detune2: -4, semitone2: 0, attack: 0.006, decay: 0.18, sustain: 0.58, release: 0.18, filterStart: 1200, filterEnd: 440, q: 1.8, vibratoRate: 0 },
+      34: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.55, detune2: -5, semitone2: 0, attack: 0.004, decay: 0.16, sustain: 0.54, release: 0.16, filterStart: 1650, filterEnd: 520, q: 2.2, vibratoRate: 0 },
+      35: { wave1: "sine", wave2: "triangle", osc2Gain: 0.5, detune2: -6, semitone2: 0, attack: 0.015, decay: 0.22, sustain: 0.62, release: 0.24, filterStart: 1300, filterEnd: 520, q: 2.5, vibratoRate: 2.2 },
+      36: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.75, detune2: 10, semitone2: 0, attack: 0.002, decay: 0.12, sustain: 0.35, release: 0.14, filterStart: 2600, filterEnd: 480, q: 3.4, vibratoRate: 0 },
+      37: { wave1: "triangle", wave2: "square", osc2Gain: 0.72, detune2: 12, semitone2: 0, attack: 0.002, decay: 0.11, sustain: 0.32, release: 0.14, filterStart: 2800, filterEnd: 500, q: 3.6, vibratoRate: 0 },
+      38: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.6, detune2: -6, semitone2: 0, attack: 0.005, decay: 0.18, sustain: 0.72, release: 0.18, filterStart: 1750, filterEnd: 620, q: 2.4, vibratoRate: 0 },
+      39: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.75, detune2: -10, semitone2: 0, attack: 0.004, decay: 0.2, sustain: 0.75, release: 0.2, filterStart: 2100, filterEnd: 680, q: 2.8, vibratoRate: 0 },
 
-    // 40..55: Strings & Ensemble / Voice
-    if (p <= 55) {
-      const isPizzOrHarp = p === 45 || p === 46;
-      const isPadOrChoir = p >= 50 && p <= 54;
-      const base = {
-        wave1: isPizzOrHarp ? "triangle" : "sawtooth",
-        wave2: isPizzOrHarp ? "sine" : "triangle",
-        osc2Gain: isPizzOrHarp ? 0.45 : 0.6,
-        detune2: isPizzOrHarp ? 2 : 11,
-        semitone2: 0,
-        attack: isPizzOrHarp ? 0.004 : isPadOrChoir ? 0.18 : 0.09,
-        decay: isPizzOrHarp ? 0.15 : 0.25,
-        sustain: isPizzOrHarp ? 0.1 : 0.72,
-        release: isPizzOrHarp ? 0.14 : 0.42,
-        filterStart: isPizzOrHarp ? 2500 : 2300,
-        filterEnd: isPizzOrHarp ? 720 : 1350,
-        q: 1.4,
-        vibratoRate: isPizzOrHarp ? 0 : 4.8
-      };
-      if (p === 40 || p === 41) { base.detune2 = 5; base.osc2Gain = 0.4; base.attack = 0.07; }
-      if (p === 42 || p === 43) { base.detune2 = 6; base.osc2Gain = 0.55; base.filterStart = 1800; base.filterEnd = 900; }
-      if (p === 44) { base.vibratoRate = 8.5; base.detune2 = 14; }
-      if (p === 47) { base.wave1 = "sine"; base.wave2 = "triangle"; base.attack = 0.01; base.decay = 0.3; base.sustain = 0.2; base.filterStart = 1200; base.filterEnd = 350; }
-      if (p === 52 || p === 53 || p === 54) { base.wave1 = "sawtooth"; base.wave2 = "sine"; base.filterStart = 2100; base.filterEnd = 1200; base.q = 2.0; }
-      if (p === 55) { base.attack = 0.004; base.decay = 0.22; base.sustain = 0.3; base.filterStart = 4200; base.filterEnd = 1400; }
-      return base;
-    }
+      // 40..55: Strings & Ensemble / Voice
+      40: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.42, detune2: 5, semitone2: 0, attack: 0.07, decay: 0.22, sustain: 0.72, release: 0.36, filterStart: 2400, filterEnd: 1250, q: 1.5, vibratoRate: 5.0 },
+      41: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.46, detune2: 6, semitone2: 0, attack: 0.08, decay: 0.24, sustain: 0.74, release: 0.38, filterStart: 2050, filterEnd: 1050, q: 1.4, vibratoRate: 4.6 },
+      42: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.55, detune2: 6, semitone2: 0, attack: 0.1, decay: 0.26, sustain: 0.74, release: 0.42, filterStart: 1800, filterEnd: 900, q: 1.4, vibratoRate: 4.4 },
+      43: { wave1: "sawtooth", wave2: "sine", osc2Gain: 0.58, detune2: 5, semitone2: 0, attack: 0.12, decay: 0.28, sustain: 0.7, release: 0.44, filterStart: 1450, filterEnd: 720, q: 1.3, vibratoRate: 3.8 },
+      44: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.65, detune2: 14, semitone2: 0, attack: 0.04, decay: 0.16, sustain: 0.78, release: 0.34, filterStart: 2600, filterEnd: 1400, q: 1.7, vibratoRate: 8.5 },
+      45: { wave1: "triangle", wave2: "sine", osc2Gain: 0.45, detune2: 2, semitone2: 0, attack: 0.004, decay: 0.15, sustain: 0.1, release: 0.14, filterStart: 2500, filterEnd: 720, q: 1.4, vibratoRate: 0 },
+      46: { wave1: "triangle", wave2: "sine", osc2Gain: 0.48, detune2: 3, semitone2: 12, attack: 0.006, decay: 0.26, sustain: 0.18, release: 0.36, filterStart: 3200, filterEnd: 880, q: 1.2, vibratoRate: 0 },
+      47: { wave1: "sine", wave2: "triangle", osc2Gain: 0.55, detune2: 2, semitone2: 0, attack: 0.01, decay: 0.3, sustain: 0.2, release: 0.32, filterStart: 1200, filterEnd: 350, q: 1.5, vibratoRate: 0 },
+      48: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.6, detune2: 11, semitone2: 0, attack: 0.11, decay: 0.25, sustain: 0.75, release: 0.44, filterStart: 2300, filterEnd: 1350, q: 1.4, vibratoRate: 4.8 },
+      49: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.64, detune2: 13, semitone2: 0, attack: 0.13, decay: 0.26, sustain: 0.76, release: 0.46, filterStart: 2150, filterEnd: 1250, q: 1.5, vibratoRate: 5.0 },
+      50: { wave1: "sawtooth", wave2: "sawtooth", osc2Gain: 0.62, detune2: 12, semitone2: 12, attack: 0.16, decay: 0.25, sustain: 0.74, release: 0.45, filterStart: 2400, filterEnd: 1300, q: 1.8, vibratoRate: 4.5 },
+      51: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.58, detune2: 14, semitone2: 0, attack: 0.18, decay: 0.26, sustain: 0.72, release: 0.48, filterStart: 2200, filterEnd: 1150, q: 2.0, vibratoRate: 4.2 },
+      52: { wave1: "sawtooth", wave2: "sine", osc2Gain: 0.62, detune2: 9, semitone2: 12, attack: 0.18, decay: 0.25, sustain: 0.76, release: 0.46, filterStart: 2100, filterEnd: 1200, q: 2.0, vibratoRate: 4.6 },
+      53: { wave1: "triangle", wave2: "sine", osc2Gain: 0.6, detune2: 7, semitone2: 12, attack: 0.19, decay: 0.24, sustain: 0.75, release: 0.45, filterStart: 1850, filterEnd: 1050, q: 1.6, vibratoRate: 4.4 },
+      54: { wave1: "sawtooth", wave2: "sine", osc2Gain: 0.56, detune2: 10, semitone2: 12, attack: 0.15, decay: 0.24, sustain: 0.74, release: 0.42, filterStart: 2300, filterEnd: 1250, q: 2.1, vibratoRate: 5.0 },
+      55: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.75, detune2: 12, semitone2: 12, attack: 0.004, decay: 0.22, sustain: 0.3, release: 0.25, filterStart: 4200, filterEnd: 1400, q: 2.2, vibratoRate: 0 },
 
-    // 56..63: Brass
-    if (p <= 63) {
-      const isSynthBrass = p === 62 || p === 63;
-      const base = {
-        wave1: "sawtooth",
-        wave2: isSynthBrass ? "square" : "sawtooth",
-        osc2Gain: isSynthBrass ? 0.65 : 0.55,
-        detune2: isSynthBrass ? 12 : 7,
-        semitone2: 0,
-        attack: isSynthBrass ? 0.05 : 0.035,
-        decay: 0.16,
-        sustain: 0.74,
-        release: 0.2,
-        filterStart: 3600,
-        filterEnd: 1550,
-        q: 2.2,
-        vibratoRate: 4.6
-      };
-      if (p === 57) { base.filterStart = 2900; base.filterEnd = 1150; base.detune2 = 5; }
-      if (p === 58) { base.filterStart = 1600; base.filterEnd = 620; base.osc2Gain = 0.4; }
-      if (p === 59) { base.filterStart = 1750; base.filterEnd = 780; base.q = 3.2; }
-      if (p === 60) { base.attack = 0.065; base.filterStart = 2500; base.filterEnd = 1100; base.q = 1.6; }
-      if (p === 61) { base.detune2 = 13; base.osc2Gain = 0.7; }
-      return base;
-    }
+      // 56..63: Brass
+      56: { wave1: "sawtooth", wave2: "sawtooth", osc2Gain: 0.55, detune2: 7, semitone2: 0, attack: 0.03, decay: 0.16, sustain: 0.74, release: 0.2, filterStart: 3600, filterEnd: 1550, q: 2.2, vibratoRate: 4.6 },
+      57: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.52, detune2: 5, semitone2: 0, attack: 0.04, decay: 0.18, sustain: 0.72, release: 0.22, filterStart: 2900, filterEnd: 1150, q: 2.0, vibratoRate: 4.2 },
+      58: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.42, detune2: 4, semitone2: 0, attack: 0.05, decay: 0.2, sustain: 0.7, release: 0.24, filterStart: 1600, filterEnd: 620, q: 1.8, vibratoRate: 3.5 },
+      59: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.48, detune2: 6, semitone2: 0, attack: 0.025, decay: 0.15, sustain: 0.66, release: 0.18, filterStart: 1750, filterEnd: 780, q: 3.2, vibratoRate: 4.5 },
+      60: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.56, detune2: 8, semitone2: 0, attack: 0.065, decay: 0.2, sustain: 0.76, release: 0.26, filterStart: 2500, filterEnd: 1100, q: 1.6, vibratoRate: 4.4 },
+      61: { wave1: "sawtooth", wave2: "sawtooth", osc2Gain: 0.7, detune2: 13, semitone2: 0, attack: 0.04, decay: 0.18, sustain: 0.78, release: 0.22, filterStart: 3500, filterEnd: 1500, q: 2.3, vibratoRate: 4.8 },
+      62: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.65, detune2: 12, semitone2: 0, attack: 0.05, decay: 0.16, sustain: 0.75, release: 0.2, filterStart: 3700, filterEnd: 1600, q: 2.6, vibratoRate: 4.6 },
+      63: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.68, detune2: 14, semitone2: 12, attack: 0.055, decay: 0.18, sustain: 0.76, release: 0.22, filterStart: 3900, filterEnd: 1750, q: 2.8, vibratoRate: 5.0 },
 
-    // 64..79: Reed & Pipe
-    if (p <= 79) {
-      const isPipe = p >= 72;
-      const base = {
-        wave1: isPipe ? "sine" : "square",
-        wave2: isPipe ? "triangle" : "sawtooth",
-        osc2Gain: isPipe ? 0.45 : 0.55,
-        detune2: isPipe ? 3 : 6,
-        semitone2: 0,
-        attack: isPipe ? 0.03 : 0.04,
-        decay: 0.14,
-        sustain: 0.75,
-        release: 0.22,
-        filterStart: isPipe ? 2300 : 3000,
-        filterEnd: isPipe ? 1300 : 1200,
-        q: isPipe ? 1.3 : 2.0,
-        vibratoRate: 5.2
-      };
-      if (p === 65 || p === 66) { base.wave1 = "sawtooth"; base.wave2 = "square"; base.filterStart = 3400; base.q = 2.4; }
-      if (p === 67 || p === 70) { base.filterStart = 2100; base.filterEnd = 850; }
-      if (p === 71) { base.wave1 = "square"; base.wave2 = "sine"; base.q = 2.5; }
-      if (p === 72) { base.filterStart = 3600; base.filterEnd = 1800; }
-      if (p === 75) { base.vibratoRate = 6.2; base.osc2Gain = 0.6; }
-      return base;
-    }
+      // 64..79: Reed & Pipe
+      64: { wave1: "square", wave2: "sawtooth", osc2Gain: 0.52, detune2: 6, semitone2: 0, attack: 0.035, decay: 0.14, sustain: 0.74, release: 0.2, filterStart: 3200, filterEnd: 1350, q: 2.1, vibratoRate: 5.4 },
+      65: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.58, detune2: 7, semitone2: 0, attack: 0.035, decay: 0.15, sustain: 0.76, release: 0.22, filterStart: 3400, filterEnd: 1300, q: 2.4, vibratoRate: 5.2 },
+      66: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.6, detune2: 8, semitone2: 0, attack: 0.04, decay: 0.16, sustain: 0.75, release: 0.24, filterStart: 3100, filterEnd: 1150, q: 2.3, vibratoRate: 5.0 },
+      67: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.55, detune2: 6, semitone2: 0, attack: 0.05, decay: 0.18, sustain: 0.72, release: 0.25, filterStart: 2100, filterEnd: 850, q: 2.0, vibratoRate: 4.6 },
+      68: { wave1: "square", wave2: "triangle", osc2Gain: 0.5, detune2: 5, semitone2: 0, attack: 0.04, decay: 0.15, sustain: 0.72, release: 0.22, filterStart: 2800, filterEnd: 1100, q: 2.2, vibratoRate: 5.2 },
+      69: { wave1: "square", wave2: "triangle", osc2Gain: 0.54, detune2: 6, semitone2: 0, attack: 0.045, decay: 0.16, sustain: 0.74, release: 0.24, filterStart: 2450, filterEnd: 980, q: 2.0, vibratoRate: 4.9 },
+      70: { wave1: "triangle", wave2: "square", osc2Gain: 0.52, detune2: 5, semitone2: 0, attack: 0.045, decay: 0.16, sustain: 0.7, release: 0.24, filterStart: 2100, filterEnd: 850, q: 1.9, vibratoRate: 4.5 },
+      71: { wave1: "square", wave2: "sine", osc2Gain: 0.5, detune2: 4, semitone2: 12, attack: 0.03, decay: 0.14, sustain: 0.76, release: 0.2, filterStart: 3000, filterEnd: 1250, q: 2.5, vibratoRate: 4.8 },
+      72: { wave1: "sine", wave2: "triangle", osc2Gain: 0.45, detune2: 3, semitone2: 12, attack: 0.02, decay: 0.12, sustain: 0.74, release: 0.18, filterStart: 3600, filterEnd: 1800, q: 1.2, vibratoRate: 5.0 },
+      73: { wave1: "sine", wave2: "triangle", osc2Gain: 0.45, detune2: 3, semitone2: 0, attack: 0.03, decay: 0.14, sustain: 0.75, release: 0.22, filterStart: 2300, filterEnd: 1300, q: 1.3, vibratoRate: 5.2 },
+      74: { wave1: "sine", wave2: "triangle", osc2Gain: 0.42, detune2: 2, semitone2: 0, attack: 0.025, decay: 0.12, sustain: 0.72, release: 0.2, filterStart: 2500, filterEnd: 1350, q: 1.2, vibratoRate: 4.5 },
+      75: { wave1: "sine", wave2: "triangle", osc2Gain: 0.6, detune2: 5, semitone2: 12, attack: 0.035, decay: 0.15, sustain: 0.76, release: 0.24, filterStart: 2600, filterEnd: 1300, q: 1.4, vibratoRate: 6.2 },
+      76: { wave1: "sine", wave2: "sine", osc2Gain: 0.48, detune2: 4, semitone2: 12, attack: 0.02, decay: 0.14, sustain: 0.65, release: 0.22, filterStart: 2400, filterEnd: 1100, q: 1.5, vibratoRate: 3.5 },
+      77: { wave1: "triangle", wave2: "sine", osc2Gain: 0.52, detune2: 5, semitone2: 0, attack: 0.04, decay: 0.16, sustain: 0.74, release: 0.26, filterStart: 2200, filterEnd: 1050, q: 1.7, vibratoRate: 5.5 },
+      78: { wave1: "sine", wave2: "triangle", osc2Gain: 0.35, detune2: 2, semitone2: 12, attack: 0.015, decay: 0.12, sustain: 0.7, release: 0.18, filterStart: 3400, filterEnd: 1600, q: 1.1, vibratoRate: 5.8 },
+      79: { wave1: "sine", wave2: "triangle", osc2Gain: 0.5, detune2: 3, semitone2: 0, attack: 0.03, decay: 0.14, sustain: 0.74, release: 0.22, filterStart: 2100, filterEnd: 1150, q: 1.3, vibratoRate: 5.2 },
 
-    // 80..95: Synth Lead & Synth Pad
-    if (p <= 95) {
-      const isPad = p >= 88;
-      const base = {
-        wave1: isPad ? "sawtooth" : p % 2 === 0 ? "square" : "sawtooth",
-        wave2: "sawtooth",
-        osc2Gain: isPad ? 0.65 : 0.55,
-        detune2: isPad ? 14 : 8,
-        semitone2: isPad ? 12 : p === 86 ? 7 : 0,
-        attack: isPad ? 0.24 : 0.012,
-        decay: 0.22,
-        sustain: 0.75,
-        release: isPad ? 0.48 : 0.24,
-        filterStart: isPad ? 2000 : 3500,
-        filterEnd: isPad ? 1100 : 1650,
-        q: isPad ? 1.5 : 3.4,
-        vibratoRate: 5.4
-      };
-      if (p === 87) { base.semitone2 = -12; base.osc2Gain = 0.7; }
-      if (p === 93) { base.wave2 = "square"; base.q = 3.2; }
-      if (p === 95) { base.attack = 0.35; base.filterStart = 900; base.filterEnd = 3400; }
-      return base;
-    }
+      // 80..95: Synth Lead & Synth Pad
+      80: { wave1: "square", wave2: "sawtooth", osc2Gain: 0.5, detune2: 6, semitone2: 0, attack: 0.01, decay: 0.2, sustain: 0.76, release: 0.22, filterStart: 3500, filterEnd: 1650, q: 3.2, vibratoRate: 5.4 },
+      81: { wave1: "sawtooth", wave2: "sawtooth", osc2Gain: 0.58, detune2: 9, semitone2: 0, attack: 0.012, decay: 0.22, sustain: 0.76, release: 0.24, filterStart: 3700, filterEnd: 1700, q: 3.4, vibratoRate: 5.2 },
+      82: { wave1: "triangle", wave2: "sine", osc2Gain: 0.56, detune2: 5, semitone2: 12, attack: 0.02, decay: 0.2, sustain: 0.74, release: 0.25, filterStart: 3200, filterEnd: 1500, q: 2.0, vibratoRate: 5.6 },
+      83: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.52, detune2: 7, semitone2: 0, attack: 0.004, decay: 0.16, sustain: 0.72, release: 0.22, filterStart: 3800, filterEnd: 1550, q: 2.8, vibratoRate: 4.8 },
+      84: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.65, detune2: 11, semitone2: 0, attack: 0.008, decay: 0.2, sustain: 0.75, release: 0.24, filterStart: 4000, filterEnd: 1850, q: 3.6, vibratoRate: 5.0 },
+      85: { wave1: "sawtooth", wave2: "sine", osc2Gain: 0.58, detune2: 8, semitone2: 12, attack: 0.03, decay: 0.22, sustain: 0.76, release: 0.28, filterStart: 2700, filterEnd: 1300, q: 2.4, vibratoRate: 5.4 },
+      86: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.6, detune2: 6, semitone2: 7, attack: 0.012, decay: 0.22, sustain: 0.75, release: 0.24, filterStart: 3500, filterEnd: 1650, q: 3.0, vibratoRate: 5.0 },
+      87: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.7, detune2: -8, semitone2: -12, attack: 0.008, decay: 0.2, sustain: 0.76, release: 0.22, filterStart: 3200, filterEnd: 1350, q: 3.4, vibratoRate: 4.2 },
+      88: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.62, detune2: 12, semitone2: 12, attack: 0.22, decay: 0.24, sustain: 0.76, release: 0.48, filterStart: 2200, filterEnd: 1200, q: 1.5, vibratoRate: 4.6 },
+      89: { wave1: "sawtooth", wave2: "sine", osc2Gain: 0.65, detune2: 13, semitone2: 0, attack: 0.26, decay: 0.25, sustain: 0.78, release: 0.52, filterStart: 1850, filterEnd: 980, q: 1.3, vibratoRate: 4.2 },
+      90: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.64, detune2: 14, semitone2: 12, attack: 0.16, decay: 0.22, sustain: 0.74, release: 0.44, filterStart: 2500, filterEnd: 1350, q: 2.1, vibratoRate: 5.2 },
+      91: { wave1: "sawtooth", wave2: "sine", osc2Gain: 0.66, detune2: 11, semitone2: 12, attack: 0.25, decay: 0.25, sustain: 0.76, release: 0.5, filterStart: 2050, filterEnd: 1100, q: 1.7, vibratoRate: 4.8 },
+      92: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.6, detune2: 10, semitone2: 0, attack: 0.28, decay: 0.26, sustain: 0.75, release: 0.52, filterStart: 1750, filterEnd: 920, q: 1.6, vibratoRate: 5.0 },
+      93: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.68, detune2: 15, semitone2: 12, attack: 0.2, decay: 0.24, sustain: 0.74, release: 0.46, filterStart: 2800, filterEnd: 1450, q: 3.2, vibratoRate: 5.4 },
+      94: { wave1: "sine", wave2: "triangle", osc2Gain: 0.62, detune2: 9, semitone2: 24, attack: 0.26, decay: 0.25, sustain: 0.76, release: 0.54, filterStart: 2600, filterEnd: 1400, q: 1.4, vibratoRate: 4.5 },
+      95: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.66, detune2: 14, semitone2: 12, attack: 0.35, decay: 0.28, sustain: 0.72, release: 0.5, filterStart: 900, filterEnd: 3400, q: 2.5, vibratoRate: 4.0 },
 
-    // 96..119: Ethnic & Percussive
-    const isPerc = p >= 112 && p <= 119;
-    return {
-      wave1: isPerc ? "triangle" : "sawtooth",
-      wave2: isPerc ? "square" : "triangle",
-      osc2Gain: 0.5,
-      detune2: 9,
-      semitone2: p === 104 || p === 107 ? 7 : 0,
-      attack: 0.006,
-      decay: isPerc ? 0.16 : 0.24,
-      sustain: isPerc ? 0.15 : 0.35,
-      release: isPerc ? 0.18 : 0.28,
-      filterStart: 3200,
-      filterEnd: 950,
-      q: 2.0,
-      vibratoRate: 0
+      // 96..103: Synth FX
+      96: { wave1: "sine", wave2: "triangle", osc2Gain: 0.52, detune2: 11, semitone2: 12, attack: 0.08, decay: 0.28, sustain: 0.55, release: 0.45, filterStart: 2600, filterEnd: 1200, q: 2.2, vibratoRate: 6.5 },
+      97: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.6, detune2: 13, semitone2: 7, attack: 0.14, decay: 0.26, sustain: 0.68, release: 0.46, filterStart: 2300, filterEnd: 1050, q: 1.8, vibratoRate: 4.2 },
+      98: { wave1: "sine", wave2: "triangle", osc2Gain: 0.48, detune2: 7, semitone2: 24, attack: 0.005, decay: 0.24, sustain: 0.25, release: 0.36, filterStart: 4800, filterEnd: 1500, q: 1.9, vibratoRate: 5.5 },
+      99: { wave1: "sawtooth", wave2: "sine", osc2Gain: 0.62, detune2: 14, semitone2: 12, attack: 0.22, decay: 0.3, sustain: 0.72, release: 0.52, filterStart: 1900, filterEnd: 950, q: 2.4, vibratoRate: 4.8 },
+      100: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.6, detune2: 10, semitone2: 12, attack: 0.02, decay: 0.22, sustain: 0.62, release: 0.34, filterStart: 4400, filterEnd: 1750, q: 2.8, vibratoRate: 5.2 },
+      101: { wave1: "square", wave2: "sawtooth", osc2Gain: 0.65, detune2: -14, semitone2: -5, attack: 0.015, decay: 0.24, sustain: 0.58, release: 0.36, filterStart: 2700, filterEnd: 850, q: 3.5, vibratoRate: 7.2 },
+      102: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.58, detune2: 12, semitone2: 7, attack: 0.04, decay: 0.26, sustain: 0.52, release: 0.48, filterStart: 3100, filterEnd: 1100, q: 2.5, vibratoRate: 5.0 },
+      103: { wave1: "square", wave2: "sawtooth", osc2Gain: 0.66, detune2: 16, semitone2: 19, attack: 0.03, decay: 0.26, sustain: 0.6, release: 0.44, filterStart: 3600, filterEnd: 1200, q: 3.6, vibratoRate: 6.8 },
+
+      // 104..111: Ethnic
+      104: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.62, detune2: 9, semitone2: 7, attack: 0.008, decay: 0.24, sustain: 0.48, release: 0.3, filterStart: 3400, filterEnd: 980, q: 2.6, vibratoRate: 5.4 },
+      105: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.55, detune2: 6, semitone2: 12, attack: 0.003, decay: 0.16, sustain: 0.18, release: 0.18, filterStart: 3800, filterEnd: 950, q: 2.1, vibratoRate: 0 },
+      106: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.5, detune2: 5, semitone2: 0, attack: 0.004, decay: 0.18, sustain: 0.2, release: 0.2, filterStart: 3200, filterEnd: 820, q: 1.9, vibratoRate: 0 },
+      107: { wave1: "triangle", wave2: "sine", osc2Gain: 0.52, detune2: 4, semitone2: 7, attack: 0.004, decay: 0.2, sustain: 0.22, release: 0.22, filterStart: 3300, filterEnd: 880, q: 1.7, vibratoRate: 0 },
+      108: { wave1: "sine", wave2: "triangle", osc2Gain: 0.54, detune2: 6, semitone2: 12, attack: 0.003, decay: 0.16, sustain: 0.14, release: 0.18, filterStart: 3700, filterEnd: 920, q: 1.5, vibratoRate: 0 },
+      109: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.7, detune2: 8, semitone2: 12, attack: 0.04, decay: 0.1, sustain: 0.86, release: 0.22, filterStart: 2600, filterEnd: 1350, q: 2.4, vibratoRate: 4.5 },
+      110: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.5, detune2: 7, semitone2: 0, attack: 0.045, decay: 0.2, sustain: 0.72, release: 0.3, filterStart: 2700, filterEnd: 1250, q: 1.8, vibratoRate: 6.2 },
+      111: { wave1: "square", wave2: "sawtooth", osc2Gain: 0.58, detune2: 8, semitone2: 7, attack: 0.03, decay: 0.18, sustain: 0.68, release: 0.24, filterStart: 3500, filterEnd: 1400, q: 2.8, vibratoRate: 6.0 },
+
+      // 112..119: Percussive
+      112: { wave1: "sine", wave2: "triangle", osc2Gain: 0.45, detune2: 5, semitone2: 24, attack: 0.002, decay: 0.15, sustain: 0.08, release: 0.24, filterStart: 5200, filterEnd: 1500, q: 1.4, vibratoRate: 0 },
+      113: { wave1: "triangle", wave2: "square", osc2Gain: 0.55, detune2: 9, semitone2: 12, attack: 0.002, decay: 0.14, sustain: 0.12, release: 0.16, filterStart: 4200, filterEnd: 1200, q: 2.6, vibratoRate: 0 },
+      114: { wave1: "triangle", wave2: "sine", osc2Gain: 0.58, detune2: 7, semitone2: 12, attack: 0.003, decay: 0.2, sustain: 0.24, release: 0.24, filterStart: 3900, filterEnd: 1050, q: 2.0, vibratoRate: 0 },
+      115: { wave1: "triangle", wave2: "square", osc2Gain: 0.5, detune2: 4, semitone2: 12, attack: 0.001, decay: 0.09, sustain: 0.05, release: 0.09, filterStart: 3400, filterEnd: 950, q: 2.4, vibratoRate: 0 },
+      116: { wave1: "sine", wave2: "triangle", osc2Gain: 0.6, detune2: -4, semitone2: 0, attack: 0.008, decay: 0.28, sustain: 0.25, release: 0.34, filterStart: 1400, filterEnd: 380, q: 1.6, vibratoRate: 0 },
+      117: { wave1: "triangle", wave2: "sine", osc2Gain: 0.52, detune2: 3, semitone2: 0, attack: 0.004, decay: 0.2, sustain: 0.18, release: 0.22, filterStart: 1800, filterEnd: 460, q: 1.5, vibratoRate: 0 },
+      118: { wave1: "sine", wave2: "square", osc2Gain: 0.62, detune2: 8, semitone2: 0, attack: 0.002, decay: 0.16, sustain: 0.14, release: 0.16, filterStart: 2600, filterEnd: 520, q: 3.2, vibratoRate: 0 },
+      119: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.55, detune2: 12, semitone2: 12, attack: 0.26, decay: 0.14, sustain: 0.35, release: 0.12, filterStart: 1200, filterEnd: 4800, q: 1.6, vibratoRate: 0 }
     };
+
+    return profiles[p] || profiles[0];
+  }
+
   }
   playSynthInstrument(
     program,
