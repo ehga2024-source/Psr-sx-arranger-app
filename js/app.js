@@ -1247,8 +1247,14 @@
   function triggerMemoryPad(padIdx) {
     if (typeof audio.ensureContext === "function") audio.ensureContext();
     if (padAssignMode) {
-      openPadSampleSelector(padIdx);
-      return;
+    const note = (padCfg.customSoundNote || 60) + state.transpose;
+if (playPadWithMultiLayers(padIdx, note, 105)) {
+  document.querySelectorAll(".pad-btn").forEach((btn, i) => {
+    btn.classList.toggle("active", i === padIdx);
+  });
+  if (activeTab === "main") renderMainTab();
+  return;
+}
     }
 
     const bank = getActiveBank();
