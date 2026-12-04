@@ -3465,7 +3465,7 @@ if (playPadWithMultiLayers(padIdx, note, 105)) {
             <button type="button" id="btnDupBar" class="hw-btn small">Dup C1</button>
             <button type="button" id="btnCopyCh" class="hw-btn small">Copiar</button>
             <button type="button" id="btnPasteCh" class="hw-btn small">Pegar</button>
-            <button type="button" id="btnQuantize" class="hw-btn small">Q 1/8</button>
+            <button type="button" id="btnQuantize" class="hw-btn small ${getQuantizeStateSafe().enabled ? "led-blue active" : ""}">${getQuantizeButtonText()}</button>
             <button type="button" id="btnClearBar" class="hw-btn small">Borrar</button>
             <button type="button" id="btnExportSty" class="hw-btn led-amber small active">⬇ .STY</button>
           </div>
