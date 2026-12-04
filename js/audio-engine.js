@@ -3749,7 +3749,7 @@ async loadSf2File(file, targetChannel = null) {
     }
 
     this.registerVoice(voiceKey || `synth:${ch}:${resolvedNote}:${now}`, sources, envGain, release, stopAt);
-
+  }
 }   
 
 window.AudioEngine = AudioEngine;
