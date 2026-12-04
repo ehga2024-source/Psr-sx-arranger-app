@@ -3360,7 +3360,7 @@ async loadSf2File(file, targetChannel = null) {
     }
 
     return next;
-
+ }
  getGmSynthProfile(program, msb = 0, lsb = 0) {
     return this.resolveGmXgProfile(program, msb, lsb);
   
@@ -3767,7 +3767,7 @@ async loadSf2File(file, targetChannel = null) {
     }
 
     this.registerVoice(voiceKey || `synth:${ch}:${resolvedNote}:${now}`, sources, envGain, release, stopAt);
-  }
+
 }   
 
 window.AudioEngine = AudioEngine;
