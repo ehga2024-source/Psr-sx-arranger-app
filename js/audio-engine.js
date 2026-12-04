@@ -3360,30 +3360,13 @@ async loadSf2File(file, targetChannel = null) {
     }
 
     return next;
- }
- getGmSynthProfile(program, msb = 0, lsb = 0) {
+  }
+
+  getGmSynthProfile(program, msb = 0, lsb = 0) {
     return this.resolveGmXgProfile(program, msb, lsb);
-  
   }
 
   _getRawGmProfile(program) {
-    const p = Math.round(this.clamp(program, 0, 127, 0));
-
-    const profiles = {
-      // 0..7: Piano
-      0: { wave1: "triangle", wave2: "sine", osc2Gain: 0.45, detune2: 3, semitone2: 0, attack: 0.006, decay: 0.35, sustain: 0.25, release: 0.35, filterStart: 3100, filterEnd: 820, q: 1.1, vibratoRate: 0 },
-      1: { wave1: "triangle", wave2: "sine", osc2Gain: 0.55, detune2: 6, semitone2: 0, attack: 0.004, decay: 0.32, sustain: 0.28, release: 0.34, filterStart: 4300, filterEnd: 1150, q: 1.3, vibratoRate: 0 },
-      2: { wave1: "triangle", wave2: "triangle", osc2Gain: 0.52, detune2: 4, semitone2: 0, attack: 0.005, decay: 0.34, sustain: 0.42, release: 0.36, filterStart: 3500, filterEnd: 980, q: 1.2, vibratoRate: 0 },
-      3: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.48, detune2: 14, semitone2: 0, attack: 0.005, decay: 0.26, sustain: 0.24, release: 0.28, filterStart: 3600, filterEnd: 920, q: 1.6, vibratoRate: 0 },
-      4: { wave1: "sine", wave2: "triangle", osc2Gain: 0.6, detune2: 4, semitone2: 12, attack: 0.008, decay: 0.32, sustain: 0.58, release: 0.38, filterStart: 2900, filterEnd: 850, q: 1.1, vibratoRate: 4.2 },
-      5: { wave1: "triangle", wave2: "sine", osc2Gain: 0.58, detune2: 7, semitone2: 12, attack: 0.006, decay: 0.3, sustain: 0.52, release: 0.36, filterStart: 3700, filterEnd: 1050, q: 1.3, vibratoRate: 5.0 },
-      6: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.5, detune2: 3, semitone2: 12, attack: 0.002, decay: 0.14, sustain: 0.12, release: 0.14, filterStart: 4600, filterEnd: 900, q: 2.2, vibratoRate: 0 },
-      7: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.55, detune2: 5, semitone2: 0, attack: 0.003, decay: 0.16, sustain: 0.22, release: 0.15, filterStart: 4200, filterEnd: 700, q: 3.8, vibratoRate: 0 },
-
-      // 8..15: Chromatic Percussion
-      8: { wave1: "sine", wave2: "triangle", osc2Gain: 0.35, detune2: 4, semitone2: 24, attack: 0.002, decay: 0.2, sustain: 0.12, release: 0.34, filterStart: 4800, filterEnd: 1300, q: 1.2, vibratoRate: 0 },
-      9: { wave1: "sine", wave2: "sine", osc2Gain: 0.32, detune2: 2, semitone2: 24, attack: 0.002, decay: 
-  getGmSynthProfile(program) {
     const p = Math.round(this.clamp(program, 0, 127, 0));
 
     const profiles = {
@@ -3533,7 +3516,6 @@ async loadSf2File(file, targetChannel = null) {
     };
 
     return profiles[p] || profiles[0];
-
   }
 
   playSynthInstrument(
