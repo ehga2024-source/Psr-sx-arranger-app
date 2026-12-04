@@ -3505,22 +3505,28 @@ async loadSf2File(file, targetChannel = null) {
       return;
     }
 
+        if (typeof this.GetGmSynthProfile !== "function") {
+      this.GetGmSynthProfile = (prog) => this.getGmSynthProfile(prog);
+    }
+
     const profile = this.getGmSynthProfile(p);
-    const holdTime = Math.max(0.12, baseDur * (0.65 + sust * 0.75));
+    const holdTime = Math.max(0.14, baseDur * (0.7 + sust * 0.75));
     const attack = Math.max(0.002, Number(profile.attack ?? 0.01));
-    const decay = Math.max(0.02, Number(profile.decay ?? 0.2));
+    const decay = Math.max(0.03, Number(profile.decay ?? 0.2));
     const sustainLevel = this.clamp((profile.sustain ?? 0.5) * (0.65 + sust * 0.5), 0.02, 0.95, 0.5);
-    const release = Math.max(0.06, (Number(profile.release ?? 0.25)) * (0.7 + sust * 0.6));
+    const release = Math.max(0.08, (Number(profile.release ?? 0.25)) * (0.75 + sust * 0.65));
+
+    const velBrightBoost = 0.78 + vel * 0.45;
+    const fStart = Math.min(12000, Math.max(120, Number(profile.filterStart ?? 2800) * velBrightBoost));
+    const fEnd = Math.max(70, Number(profile.filterEnd ?? 900) * (0.85 + vel * 0.25));
+    const isPluckedOrPerc = [6, 7, 11, 12, 13, 24, 25, 28, 36, 37, 45, 46].includes(p);
+    const filterDecayTime = isPluckedOrPerc
+      ? Math.min(0.32, decay * 0.9)
+      : Math.max(0.16, holdTime + release * 0.55);
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.Q.setValueAtTime(this.clamp(profile.q ?? 1.4, 0.4, 14, 1.4), now);
-
-    const fStart = Math.max(80, Number(profile.filterStart ?? 2800));
-    const fEnd = Math.max(60, Number(profile.filterEnd ?? 900));
-    const isPlucked = [6, 7, 11, 24, 25, 28, 36, 37, 45, 46].includes(p);
-    const filterDecayTime = isPlucked ? Math.min(0.28, decay * 0.85) : Math.max(0.12, holdTime + release * 0.5);
-
+    filter.Q.setValueAtTime(this.clamp((profile.q ?? 1.4) + (vel - 0.5) * 0.6, 0.5, 10, 1.4), now);
     filter.frequency.setValueAtTime(fStart, now);
     filter.frequency.exponentialRampToValueAtTime(fEnd, now + filterDecayTime);
 
@@ -3528,8 +3534,9 @@ async loadSf2File(file, targetChannel = null) {
     osc1.type = profile.wave1 || "triangle";
     osc1.frequency.setValueAtTime(freq, now);
 
+    const lowBodyBoost = resolvedNote < 55 ? 1.12 : 1.0;
     const osc1Gain = this.ctx.createGain();
-    osc1Gain.gain.setValueAtTime(0.65, now);
+    osc1Gain.gain.setValueAtTime(Math.min(0.85, 0.68 * lowBodyBoost), now);
 
     const osc2 = this.ctx.createOscillator();
     osc2.type = profile.wave2 || "sine";
