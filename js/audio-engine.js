@@ -3319,7 +3319,71 @@ async loadSf2File(file, targetChannel = null) {
     return true;
   }
 
-   getGmSynthProfile(program) {
+    resolveGmXgProfile(program, msb = 0, lsb = 0) {
+    const p = Math.round(this.clamp(program, 0, 127, 0));
+    const bankMsb = Math.round(this.clamp(msb, 0, 127, 0));
+    const bankLsb = Math.round(this.clamp(lsb, 0, 127, 0));
+
+    const base = this._getRawGmProfile(p);
+    const next = { ...base };
+
+    if (bankLsb > 0) {
+      if (bankLsb === 1) {
+        next.filterStart = Math.min(14000, (next.filterStart || 3000) * 1.18);
+        next.filterEnd = Math.min(8000, (next.filterEnd || 950) * 1.12);
+        next.osc2Gain = Math.min(1.0, (next.osc2Gain ?? 0.5) + 0.08);
+      } else if (bankLsb === 2) {
+        next.filterStart = Math.max(250, (next.filterStart || 3000) * 0.84);
+        next.filterEnd = Math.max(120, (next.filterEnd || 950) * 0.85);
+        next.attack = Math.min(0.4, (next.attack ?? 0.01) * 1.15);
+      } else if (bankLsb === 3 || bankLsb === 8) {
+        next.detune2 = (next.detune2 || 0) + (bankLsb === 8 ? 11 : 7);
+        next.osc2Gain = Math.min(1.0, (next.osc2Gain ?? 0.5) + 0.1);
+      } else if (bankLsb >= 16 && bankLsb < 64) {
+        const factor = 0.92 + ((bankLsb % 8) * 0.025);
+        next.filterStart = Math.min(14000, Math.max(200, (next.filterStart || 3000) * factor));
+        next.q = Math.min(8, Math.max(0.6, (next.q || 1.5) * (0.95 + (bankLsb % 4) * 0.06)));
+      } else if (bankLsb >= 64) {
+        next.attack = Math.max(0.002, (next.attack ?? 0.01) * 0.82);
+        next.filterStart = Math.min(14000, (next.filterStart || 3000) * 1.12);
+        if ((next.vibratoRate || 0) > 0) {
+          next.vibratoRate = Math.min(9.5, (next.vibratoRate || 5) * 1.1);
+        }
+      }
+    }
+
+    if (bankMsb === 64) {
+      next.q = Math.min(9, (next.q || 1.5) * 1.25);
+      next.filterStart = Math.min(14000, (next.filterStart || 3000) * 1.15);
+    } else if (bankMsb > 0 && bankMsb !== 127) {
+      next.osc2Gain = Math.min(1.0, (next.osc2Gain ?? 0.5) + 0.05);
+    }
+
+    return next;
+
+ getGmSynthProfile(program, msb = 0, lsb = 0) {
+    return this.resolveGmXgProfile(program, msb, lsb);
+  
+  }
+
+  _getRawGmProfile(program) {
+    const p = Math.round(this.clamp(program, 0, 127, 0));
+
+    const profiles = {
+      // 0..7: Piano
+      0: { wave1: "triangle", wave2: "sine", osc2Gain: 0.45, detune2: 3, semitone2: 0, attack: 0.006, decay: 0.35, sustain: 0.25, release: 0.35, filterStart: 3100, filterEnd: 820, q: 1.1, vibratoRate: 0 },
+      1: { wave1: "triangle", wave2: "sine", osc2Gain: 0.55, detune2: 6, semitone2: 0, attack: 0.004, decay: 0.32, sustain: 0.28, release: 0.34, filterStart: 4300, filterEnd: 1150, q: 1.3, vibratoRate: 0 },
+      2: { wave1: "triangle", wave2: "triangle", osc2Gain: 0.52, detune2: 4, semitone2: 0, attack: 0.005, decay: 0.34, sustain: 0.42, release: 0.36, filterStart: 3500, filterEnd: 980, q: 1.2, vibratoRate: 0 },
+      3: { wave1: "triangle", wave2: "sawtooth", osc2Gain: 0.48, detune2: 14, semitone2: 0, attack: 0.005, decay: 0.26, sustain: 0.24, release: 0.28, filterStart: 3600, filterEnd: 920, q: 1.6, vibratoRate: 0 },
+      4: { wave1: "sine", wave2: "triangle", osc2Gain: 0.6, detune2: 4, semitone2: 12, attack: 0.008, decay: 0.32, sustain: 0.58, release: 0.38, filterStart: 2900, filterEnd: 850, q: 1.1, vibratoRate: 4.2 },
+      5: { wave1: "triangle", wave2: "sine", osc2Gain: 0.58, detune2: 7, semitone2: 12, attack: 0.006, decay: 0.3, sustain: 0.52, release: 0.36, filterStart: 3700, filterEnd: 1050, q: 1.3, vibratoRate: 5.0 },
+      6: { wave1: "sawtooth", wave2: "triangle", osc2Gain: 0.5, detune2: 3, semitone2: 12, attack: 0.002, decay: 0.14, sustain: 0.12, release: 0.14, filterStart: 4600, filterEnd: 900, q: 2.2, vibratoRate: 0 },
+      7: { wave1: "sawtooth", wave2: "square", osc2Gain: 0.55, detune2: 5, semitone2: 0, attack: 0.003, decay: 0.16, sustain: 0.22, release: 0.15, filterStart: 4200, filterEnd: 700, q: 3.8, vibratoRate: 0 },
+
+      // 8..15: Chromatic Percussion
+      8: { wave1: "sine", wave2: "triangle", osc2Gain: 0.35, detune2: 4, semitone2: 24, attack: 0.002, decay: 0.2, sustain: 0.12, release: 0.34, filterStart: 4800, filterEnd: 1300, q: 1.2, vibratoRate: 0 },
+      9: { wave1: "sine", wave2: "sine", osc2Gain: 0.32, detune2: 2, semitone2: 24, attack: 0.002, decay: 
+  getGmSynthProfile(program) {
     const p = Math.round(this.clamp(program, 0, 127, 0));
 
     const profiles = {
@@ -3469,6 +3533,7 @@ async loadSf2File(file, targetChannel = null) {
     };
 
     return profiles[p] || profiles[0];
+
   }
 
   playSynthInstrument(
@@ -3505,11 +3570,9 @@ async loadSf2File(file, targetChannel = null) {
       return;
     }
 
-    if (typeof this.GetGmSynthProfile !== "function") {
-      this.GetGmSynthProfile = (prog) => this.getGmSynthProfile(prog);
-    }
+    const bankInfo = this.getChannelGmXgProgram(ch);
+    const profile = this.getGmSynthProfile(p, bankInfo.msb, bankInfo.lsb);
 
-    const profile = this.getGmSynthProfile(p);
     const isPiano = p >= 0 && p <= 7;
     const isOrganAcc = p >= 16 && p <= 23;
     const isGuitar = p >= 24 && p <= 31;
@@ -3520,49 +3583,55 @@ async loadSf2File(file, targetChannel = null) {
     const isPipeFlute = p >= 72 && p <= 79;
     const isWind = isBrass || isSaxReed || isPipeFlute;
 
-    const holdTime = Math.max(0.16, baseDur * (0.72 + sust * 0.8));
-    const attack = Math.max(0.002, Number(profile.attack ?? 0.01) * (isWind ? 1.15 : 1.0));
-    const decay = Math.max(0.04, Number(profile.decay ?? 0.22));
-    const sustainLevel = this.clamp((profile.sustain ?? 0.5) * (0.65 + sust * 0.55), 0.02, 0.95, 0.5);
-    const release = Math.max(0.1, Number(profile.release ?? 0.28) * (0.8 + sust * 0.7));
+    const holdTime = Math.max(0.16, baseDur * (0.75 + sust * 0.8));
+    const attack = Math.max(0.002, Number(profile.attack ?? 0.01) * (isWind ? 1.12 : 1.0));
+    const decay = Math.max(0.05, Number(profile.decay ?? 0.22));
+    const sustainLevel = this.clamp((profile.sustain ?? 0.5) * (0.68 + sust * 0.52), 0.03, 0.95, 0.5);
+    const release = Math.max(0.12, Number(profile.release ?? 0.28) * (0.85 + sust * 0.7));
 
-    const velBright = 0.78 + vel * 0.52;
-    const regBright = resolvedNote > 72 ? 1.18 : resolvedNote < 48 ? 0.82 : 1.0;
-    const fStart = Math.min(14000, Math.max(140, Number(profile.filterStart ?? 3000) * velBright * regBright));
-    const fEnd = Math.max(85, Number(profile.filterEnd ?? 950) * (0.85 + vel * 0.3));
+    // Brillo dinámico según velocidad y registro + microvariación natural
+    const jitter = 0.96 + Math.random() * 0.08;
+    const velBright = 0.72 + Math.pow(vel, 1.15) * 0.65;
+    const regBright = resolvedNote > 74 ? 1.16 : resolvedNote < 48 ? 0.8 : 1.0;
+    const fStart = Math.min(14000, Math.max(150, Number(profile.filterStart ?? 3000) * velBright * regBright * jitter));
+    const fEnd = Math.max(
+      isBass ? 110 : 90,
+      Number(profile.filterEnd ?? 950) * (0.78 + vel * 0.38) * (isStringsPad ? 1.15 : 0.95)
+    );
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = "lowpass";
     const baseQ = isSaxReed
-      ? Math.max(2.6, Number(profile.q ?? 2.2))
+      ? Math.max(2.4, Number(profile.q ?? 2.2))
       : isBrass
-      ? Math.max(2.2, Number(profile.q ?? 2.0))
-      : Number(profile.q ?? 1.5);
-    filter.Q.setValueAtTime(this.clamp(baseQ + (vel - 0.5) * 0.7, 0.5, 10, 1.6), now);
+      ? Math.max(2.0, Number(profile.q ?? 2.0))
+      : Number(profile.q ?? 1.4);
+    filter.Q.setValueAtTime(this.clamp(baseQ + (vel - 0.5) * 0.65, 0.5, 9, 1.5), now);
 
     const sweepTime = isPiano || isGuitar
-      ? Math.min(0.45, decay * 1.1)
+      ? Math.min(0.48, decay * 1.15)
       : isWind
-      ? Math.min(0.32, holdTime * 0.75)
-      : Math.max(0.2, holdTime + release * 0.5);
+      ? Math.min(0.35, holdTime * 0.8)
+      : Math.max(0.22, holdTime + release * 0.55);
 
-    filter.frequency.setValueAtTime(fStart, now);
-    filter.frequency.exponentialRampToValueAtTime(fEnd, now + sweepTime);
+    filter.frequency.setValueAtTime(Math.max(120, fStart * (isStringsPad ? 0.55 : 0.85)), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(90, fStart), now + Math.min(0.04, attack + 0.015));
+    filter.frequency.exponentialRampToValueAtTime(Math.max(85, fEnd), now + sweepTime);
 
     const bodyFilter = this.ctx.createBiquadFilter();
     if (isSaxReed) {
       bodyFilter.type = "bandpass";
-      bodyFilter.frequency.setValueAtTime(Math.min(3200, freq * 2.4), now);
-      bodyFilter.Q.setValueAtTime(1.8, now);
+      bodyFilter.frequency.setValueAtTime(Math.min(3200, freq * 2.35), now);
+      bodyFilter.Q.setValueAtTime(1.7, now);
     } else if (isBrass) {
       bodyFilter.type = "peaking";
-      bodyFilter.frequency.setValueAtTime(Math.min(3600, freq * 2.2), now);
-      bodyFilter.gain.setValueAtTime(4.5 * vel, now);
-      bodyFilter.Q.setValueAtTime(1.5, now);
+      bodyFilter.frequency.setValueAtTime(Math.min(3500, freq * 2.15), now);
+      bodyFilter.gain.setValueAtTime(4.0 * vel, now);
+      bodyFilter.Q.setValueAtTime(1.4, now);
     } else {
       bodyFilter.type = "highshelf";
-      bodyFilter.frequency.setValueAtTime(2800, now);
-      bodyFilter.gain.setValueAtTime((isPiano ? 3.2 : 2.0) * vel, now);
+      bodyFilter.frequency.setValueAtTime(2600, now);
+      bodyFilter.gain.setValueAtTime((isPiano ? 2.8 : isGuitar ? 2.2 : 1.6) * vel, now);
     }
 
     const osc1 = this.ctx.createOscillator();
@@ -3571,20 +3640,20 @@ async loadSf2File(file, targetChannel = null) {
 
     const lowBodyBoost = resolvedNote < 55 ? 1.15 : 1.0;
     const osc1Gain = this.ctx.createGain();
-    osc1Gain.gain.setValueAtTime(Math.min(0.85, 0.65 * lowBodyBoost), now);
+    osc1Gain.gain.setValueAtTime(Math.min(0.85, 0.64 * lowBodyBoost), now);
 
     const osc2 = this.ctx.createOscillator();
     osc2.type = isSaxReed ? "square" : profile.wave2 || "sine";
     const semi2 = Number(profile.semitone2 ?? 0);
     const detune2 = Number(profile.detune2 ?? 0);
     osc2.frequency.setValueAtTime(freq * Math.pow(2, semi2 / 12), now);
-    const effectiveDetune2 = semi2 === 0 ? detune2 + (detune2 >= 0 ? 5 : -5) : detune2;
+    const effectiveDetune2 = semi2 === 0 ? detune2 + (detune2 >= 0 ? 4.5 : -4.5) : detune2;
     osc2.detune.setValueAtTime(effectiveDetune2, now);
 
     const osc2Gain = this.ctx.createGain();
     const osc2Level =
-      this.clamp((profile.osc2Gain ?? 0.55) * (0.85 + vel * 0.3), 0, 1.1, 0.55) *
-      (isSaxReed ? 0.55 : 0.85);
+      this.clamp((profile.osc2Gain ?? 0.55) * (0.82 + vel * 0.32), 0, 1.05, 0.55) *
+      (isSaxReed ? 0.52 : 0.84);
     osc2Gain.gain.setValueAtTime(osc2Level, now);
 
     const subOsc = this.ctx.createOscillator();
@@ -3593,31 +3662,32 @@ async loadSf2File(file, targetChannel = null) {
     subOsc.type = isBass ? "triangle" : "sine";
     subOsc.frequency.setValueAtTime(useSubOctave ? freq * 0.5 : freq, now);
     if (!useSubOctave) {
-      subOsc.detune.setValueAtTime(-7, now);
+      subOsc.detune.setValueAtTime(-6, now);
     }
     const subLevel = isBass
-      ? 0.42 * vel
+      ? 0.44 * vel
       : isPiano || isBrass || isStringsPad
-      ? 0.16 * vel
-      : 0.08 * vel;
+      ? 0.15 * vel
+      : 0.07 * vel;
     subGain.gain.setValueAtTime(subLevel, now);
 
     const envGain = this.ctx.createGain();
-    const peak = Math.min(0.72, vel * 0.54 * lowBodyBoost);
+    const peak = Math.min(0.72, Math.pow(vel, 1.15) * 0.6 * lowBodyBoost);
     envGain.gain.setValueAtTime(0.0001, now);
     envGain.gain.linearRampToValueAtTime(peak, now + attack);
-    envGain.gain.setTargetAtTime(peak * sustainLevel, now + attack, decay * 0.45);
-    envGain.gain.setTargetAtTime(0.0002, now + holdTime, release * 0.4);
+    envGain.gain.setTargetAtTime(Math.max(0.0005, peak * sustainLevel), now + attack, decay * 0.48);
+    envGain.gain.setTargetAtTime(0.0002, now + holdTime, release * 0.42);
 
     const sources = [osc1, osc2, subOsc];
 
-    if ((isWind || isPiano || isGuitar) && vel > 0.25) {
-      const noiseDur = isWind ? 0.09 : 0.035;
+    // Ataque sutil (soplo en vientos, martillo/púa en piano/guitarra)
+    if ((isWind || isPiano || isGuitar) && vel > 0.22) {
+      const noiseDur = isWind ? 0.085 : 0.03;
       const bufLen = Math.max(64, Math.floor(this.ctx.sampleRate * noiseDur));
       const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < bufLen; i++) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.4);
       }
 
       const noiseSrc = this.ctx.createBufferSource();
@@ -3625,13 +3695,13 @@ async loadSf2File(file, targetChannel = null) {
 
       const airFilter = this.ctx.createBiquadFilter();
       airFilter.type = "bandpass";
-      airFilter.frequency.setValueAtTime(isWind ? Math.min(4500, freq * 3) : 2600, now);
+      airFilter.frequency.setValueAtTime(isWind ? Math.min(4400, freq * 2.8) : 2500, now);
       airFilter.Q.setValueAtTime(1.4, now);
 
       const airGain = this.ctx.createGain();
-      const airPeak = vel * (isWind ? 0.16 : 0.06);
+      const airPeak = vel * (isWind ? 0.14 : 0.055);
       airGain.gain.setValueAtTime(0.0001, now);
-      airGain.gain.linearRampToValueAtTime(airPeak, now + Math.min(0.02, attack));
+      airGain.gain.linearRampToValueAtTime(airPeak, now + Math.min(0.018, attack));
       airGain.gain.exponentialRampToValueAtTime(0.0002, now + noiseDur);
 
       noiseSrc.connect(airFilter);
@@ -3643,6 +3713,7 @@ async loadSf2File(file, targetChannel = null) {
       sources.push(noiseSrc);
     }
 
+    // Vibrato expresivo retardado en instrumentos con vibrato
     const vibRate = Number(profile.vibratoRate ?? (isSaxReed || isPipeFlute ? 5.2 : 0));
     if (vibRate > 0 && !isOrganAcc) {
       const lfo = this.ctx.createOscillator();
@@ -3650,8 +3721,8 @@ async loadSf2File(file, targetChannel = null) {
       lfo.type = "sine";
       lfo.frequency.setValueAtTime(vibRate, now);
 
-      const vibDepthHz = Math.max(0.5, freq * 0.0055) * (0.55 + vel * 0.45);
-      const delayStart = Math.min(0.18, holdTime * 0.4);
+      const vibDepthHz = Math.max(0.45, freq * 0.005) * (0.55 + vel * 0.45);
+      const delayStart = Math.min(0.2, holdTime * 0.42);
       lfoGain.gain.setValueAtTime(0.0001, now);
       lfoGain.gain.setValueAtTime(0.0001, now + delayStart);
       lfoGain.gain.linearRampToValueAtTime(vibDepthHz, now + delayStart + Math.min(0.25, holdTime * 0.5));
@@ -3673,7 +3744,7 @@ async loadSf2File(file, targetChannel = null) {
 
     if (isSaxReed || isBrass) {
       const formantGain = this.ctx.createGain();
-      formantGain.gain.setValueAtTime(isSaxReed ? 0.55 : 0.35, now);
+      formantGain.gain.setValueAtTime(isSaxReed ? 0.5 : 0.35, now);
       filter.connect(formantGain);
       formantGain.connect(bodyFilter);
       bodyFilter.connect(envGain);
