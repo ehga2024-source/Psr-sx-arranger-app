@@ -3469,7 +3469,6 @@ async loadSf2File(file, targetChannel = null) {
     };
 
     return profiles[p] || profiles[0];
-  }
 
   }
   playSynthInstrument(
